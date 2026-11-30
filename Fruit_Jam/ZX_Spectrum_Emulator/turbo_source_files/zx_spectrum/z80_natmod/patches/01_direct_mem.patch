@@ -1,0 +1,39 @@
+--- a/z80.c
++++ b/z80.c
+@@ -45,6 +45,28 @@
+ // get bit "n" of number "val"
+ #define GET_BIT(n, val) (((val) >> (n)) & 1)
+ 
++#ifdef Z80_DIRECT_MEM
++// [z80_emulator patch] Z80_DIRECT_MEM(z) yields a uint8_t* to a flat 64 KiB address space:
++// memory accesses index it directly instead of calling read_byte/write_byte.
++static inline uint8_t rb(z80* const z, uint16_t addr) {
++  return Z80_DIRECT_MEM(z)[addr];
++}
++
++static inline void wb(z80* const z, uint16_t addr, uint8_t val) {
++  Z80_DIRECT_MEM(z)[addr] = val;
++}
++
++static inline uint16_t rw(z80* const z, uint16_t addr) {
++  uint8_t* const m = Z80_DIRECT_MEM(z);
++  return (m[(uint16_t)(addr + 1)] << 8) | m[addr];
++}
++
++static inline void ww(z80* const z, uint16_t addr, uint16_t val) {
++  uint8_t* const m = Z80_DIRECT_MEM(z);
++  m[addr] = val & 0xFF;
++  m[(uint16_t)(addr + 1)] = val >> 8;
++}
++#else
+ static inline uint8_t rb(z80* const z, uint16_t addr) {
+   return z->read_byte(z->userdata, addr);
+ }
+@@ -62,6 +84,7 @@
+   z->write_byte(z->userdata, addr, val & 0xFF);
+   z->write_byte(z->userdata, addr + 1, val >> 8);
+ }
++#endif // Z80_DIRECT_MEM
+ 
+ static inline void pushw(z80* const z, uint16_t val) {
+   z->sp -= 2;

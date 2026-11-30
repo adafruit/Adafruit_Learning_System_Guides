@@ -1,0 +1,149 @@
+--- a/z80.h	2026-11-24 10:33:45.754526679 -0600
++++ b/z80.h	2026-11-24 10:33:45.773973661 -0600
+@@ -6,11 +6,20 @@
+ #include <stdbool.h>
+ 
+ typedef struct z80 z80;
++
++// [z80_emulator patch 02] Z80_PORT16: port_in/port_out get the full 16-bit port address
++// (A or B in the high byte, as on the real bus) instead of only the low 8 bits.
++#ifdef Z80_PORT16
++typedef uint16_t z80_port_t;
++#else
++typedef uint8_t z80_port_t;
++#endif
++
+ struct z80 {
+   uint8_t (*read_byte)(void*, uint16_t);
+   void (*write_byte)(void*, uint16_t, uint8_t);
+-  uint8_t (*port_in)(z80*, uint8_t);
+-  void (*port_out)(z80*, uint8_t, uint8_t);
++  uint8_t (*port_in)(z80*, z80_port_t);
++  void (*port_out)(z80*, z80_port_t, uint8_t);
+   void* userdata;
+ 
+   unsigned long cyc; // cycle count (t-states)
+--- a/z80.c	2026-11-24 10:33:45.754477402 -0600
++++ b/z80.c	2026-11-24 10:33:45.774604971 -0600
+@@ -45,6 +45,15 @@
+ // get bit "n" of number "val"
+ #define GET_BIT(n, val) (((val) >> (n)) & 1)
+ 
++// [z80_emulator patch 02] port address for (c) and (n) forms
++#ifdef Z80_PORT16
++#define PORT_BC(z) (((z)->b << 8) | (z)->c)
++#define PORT_AN(z, n) (((z)->a << 8) | (n))
++#else
++#define PORT_BC(z) ((z)->c)
++#define PORT_AN(z, n) (n)
++#endif
++
+ #ifdef Z80_DIRECT_MEM
+ // [z80_emulator patch] Z80_DIRECT_MEM(z) yields a uint8_t* to a flat 64 KiB address space:
+ // memory accesses index it directly instead of calling read_byte/write_byte.
+@@ -52,8 +61,16 @@
+   return Z80_DIRECT_MEM(z)[addr];
+ }
+ 
++// [z80_emulator patch 02] Optional Z80_WRITE_OK(z, addr): writes where it is false are dropped
++// (ROM write protection).
++#ifndef Z80_WRITE_OK
++#define Z80_WRITE_OK(z, addr) 1
++#endif
++
+ static inline void wb(z80* const z, uint16_t addr, uint8_t val) {
+-  Z80_DIRECT_MEM(z)[addr] = val;
++  if (Z80_WRITE_OK(z, addr)) {
++    Z80_DIRECT_MEM(z)[addr] = val;
++  }
+ }
+ 
+ static inline uint16_t rw(z80* const z, uint16_t addr) {
+@@ -62,9 +79,8 @@
+ }
+ 
+ static inline void ww(z80* const z, uint16_t addr, uint16_t val) {
+-  uint8_t* const m = Z80_DIRECT_MEM(z);
+-  m[addr] = val & 0xFF;
+-  m[(uint16_t)(addr + 1)] = val >> 8;
++  wb(z, addr, val & 0xFF);
++  wb(z, (uint16_t)(addr + 1), val >> 8);
+ }
+ #else
+ static inline uint8_t rb(z80* const z, uint16_t addr) {
+@@ -585,7 +601,7 @@
+ }
+ 
+ static void in_r_c(z80* const z, uint8_t* r) {
+-  *r = z->port_in(z, z->c);
++  *r = z->port_in(z, PORT_BC(z));
+   z->zf = *r == 0;
+   z->sf = *r >> 7;
+   z->pf = parity(*r);
+@@ -594,7 +610,7 @@
+ }
+ 
+ static void ini(z80* const z) {
+-  uint8_t val = z->port_in(z, z->c);
++  uint8_t val = z->port_in(z, PORT_BC(z));
+   wb(z, get_hl(z), val);
+   set_hl(z, get_hl(z) + 1);
+   z->b -= 1;
+@@ -610,9 +626,16 @@
+ }
+ 
+ static void outi(z80* const z) {
+-  z->port_out(z, z->c, rb(z, get_hl(z)));
++#ifdef Z80_PORT16
++  const uint8_t val = rb(z, get_hl(z));
++  z->b -= 1;
++  z->port_out(z, PORT_BC(z), val);
++  set_hl(z, get_hl(z) + 1);
++#else
++  z->port_out(z, PORT_BC(z), rb(z, get_hl(z)));
+   set_hl(z, get_hl(z) + 1);
+   z->b -= 1;
++#endif
+   z->zf = z->b == 0;
+   z->nf = 1;
+   z->mem_ptr = get_bc(z) + 1;
+@@ -1220,13 +1243,13 @@
+   case 0xDB: {
+     const uint8_t port = nextb(z);
+     const uint8_t a = z->a;
+-    z->a = z->port_in(z, port);
++    z->a = z->port_in(z, PORT_AN(z, port));
+     z->mem_ptr = (a << 8) | (z->a + 1);
+   } break; // in a,(n)
+ 
+   case 0xD3: {
+     const uint8_t port = nextb(z);
+-    z->port_out(z, port, z->a);
++    z->port_out(z, PORT_AN(z, port), z->a);
+     z->mem_ptr = (port + 1) | (z->a << 8);
+   } break; // out (n), a
+ 
+@@ -1655,15 +1678,15 @@
+     }
+     break; // indr
+ 
+-  case 0x41: z->port_out(z, z->c, z->b); break; // out (c), b
+-  case 0x49: z->port_out(z, z->c, z->c); break; // out (c), c
+-  case 0x51: z->port_out(z, z->c, z->d); break; // out (c), d
+-  case 0x59: z->port_out(z, z->c, z->e); break; // out (c), e
+-  case 0x61: z->port_out(z, z->c, z->h); break; // out (c), h
+-  case 0x69: z->port_out(z, z->c, z->l); break; // out (c), l
+-  case 0x71: z->port_out(z, z->c, 0); break; // out (c), 0
++  case 0x41: z->port_out(z, PORT_BC(z), z->b); break; // out (c), b
++  case 0x49: z->port_out(z, PORT_BC(z), z->c); break; // out (c), c
++  case 0x51: z->port_out(z, PORT_BC(z), z->d); break; // out (c), d
++  case 0x59: z->port_out(z, PORT_BC(z), z->e); break; // out (c), e
++  case 0x61: z->port_out(z, PORT_BC(z), z->h); break; // out (c), h
++  case 0x69: z->port_out(z, PORT_BC(z), z->l); break; // out (c), l
++  case 0x71: z->port_out(z, PORT_BC(z), 0); break; // out (c), 0
+   case 0x79:
+-    z->port_out(z, z->c, z->a);
++    z->port_out(z, PORT_BC(z), z->a);
+     z->mem_ptr = get_bc(z) + 1;
+     break; // out (c), a
+ 
