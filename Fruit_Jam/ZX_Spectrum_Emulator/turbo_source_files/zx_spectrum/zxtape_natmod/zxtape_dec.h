@@ -7,7 +7,8 @@
 // a caller-owned buffer (zxdec_t).
 //
 // Front end, per sample:
-//   DC tracker (one-pole, ~120 Hz) -> 2nd-order low-pass biquad (3 kHz) ->
+//   DC tracker (one-pole, ~7.5 Hz) -> mains hum notch biquad (120 Hz) ->
+//   optional low-frequency boost -> 2nd-order low-pass biquad (3 kHz) ->
 //   peak envelope (decays ~20 ms) -> Schmitt trigger at +-hyst*env
 //   (never below min_th). The Schmitt trigger decides that an edge happened;
 //   the edge's time is the last zero crossing in the same direction before
@@ -77,6 +78,9 @@ typedef struct {
     // samples): the tape's LF loss shifted the baseline after 1-bit pulses and
     // stretched the next 0-bit cycle by ~3 samples (up to 12). 0 = off.
     float lf_k, lf_leak, lf;
+    // ---- mains hum notch a biquad band-stop after the DC tracker.
+    float nb0, nb1, nb2, na1, na2;
+    float nz1, nz2;
     // ---- EAR level output (optional): Schmitt state per sample, packed
     // 8 per byte MSB first, into the caller's buffer; see zxd_feed.
 } zxdec_t;
@@ -106,6 +110,13 @@ static inline void zxd_init(zxdec_t *d) {
     d->lock_cycles = 128;
     d->lf_k = 0.0f;
     d->lf_leak = 0.9995f;
+    // RBJ notch, 120 Hz (60 Hz mains, full-wave ripple), Q 25, fs 48000.
+    // Q 25 (stop band ~4.8 Hz wide)
+    d->nb0 = 0.999685952f;
+    d->nb1 = -1.99912525f;
+    d->nb2 = 0.999685952f;
+    d->na1 = -1.99912525f;
+    d->na2 = 0.999371905f;
     d->P = ZXD_PILOT_CYC;
 }
 
@@ -253,12 +264,20 @@ static inline uint32_t zxd_feed(zxdec_t *d, const int16_t *x, uint32_t n, uint8_
     float dc = d->dc, z1 = d->z1, z2 = d->z2, env = d->env, py = d->prev_y;
     const float lfk = d->lf_k, lfl = d->lf_leak;
     float lf = d->lf;
+    const float nb0 = d->nb0, nb1 = d->nb1, nb2 = d->nb2, na1 = d->na1, na2 = d->na2;
+    float nz1 = d->nz1, nz2 = d->nz2;
     int32_t s = d->s;
     uint32_t i;
     for (i = 0; i < n; i++) {
         float v = (float)x[i];
         dc += (v - dc) * dck;
         v -= dc;
+        if (nb0 != 0.0f) {
+            float u = nb0 * v + nz1;  // transposed direct form II
+            nz1 = nb1 * v - na1 * u + nz2;
+            nz2 = nb2 * v - na2 * u;
+            v = u;
+        }
         if (lfk != 0.0f) {
             lf = lf * lfl + v * lfk;
             v += lf;
@@ -335,6 +354,8 @@ static inline uint32_t zxd_feed(zxdec_t *d, const int16_t *x, uint32_t n, uint8_
     }
     d->dc = dc;
     d->lf = lf;
+    d->nz1 = nz1;
+    d->nz2 = nz2;
     d->z1 = z1;
     d->z2 = z2;
     d->env = env;

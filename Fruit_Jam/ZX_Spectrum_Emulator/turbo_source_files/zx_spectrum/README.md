@@ -62,3 +62,7 @@ Notes:
   PSRAM, and BASIC ran about 2 ms per frame slower.
 - The ROM is never patched. The tape routines (LD-BYTES, SA-BYTES, SA-CONTRL) are trapped by
   address in the frame loop, so `.tap` files load at once and SAVE writes to a file.
+- The tape decoder filters out 120 Hz mains hum (a notch, Q 25) before it looks for pulses.
+  Some cassette decks add hum at twice the mains frequency; when it is within about 20 dB of
+  the tape signal the pilot tone never locks. In 50 Hz countries, `zxdec.Decoder.set_notch(100)`
+  retunes it; `set_notch(0)` turns it off.
