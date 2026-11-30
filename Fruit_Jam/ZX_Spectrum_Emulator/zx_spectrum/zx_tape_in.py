@@ -30,12 +30,12 @@ import zxdec
 import zxtape
 
 SAMPLE_RATE = 48000
-# A C-Media adapter (USB ID 08bb:2902) also gets unmuted, AGC off and GAIN_DB set at open.
+# At open, the feature units on the adapter's mic path (found from its descriptors) are unmuted,
+# AGC off and set to GAIN_DB. Adapters can power up at very different gains.
+GAIN_DB = 0.0
+# C-Media 08bb:2902: its mic feature unit, used if the descriptors can't be walked.
 CMEDIA = (0x08BB, 0x2902)
 CMEDIA_FEATURE_UNIT = 0x0A
-# Input gain in dB (the adapter goes up to 23.8). 0 dB leaves ~24 dB of headroom; the decoder
-# also copes with a clipped signal.
-GAIN_DB = 0.0
 # Sizes tried for USBIn's isochronous ring (internal SRAM, rounded up to a power of 2 by the
 # firmware), largest first. The ring holds the packets that arrive while Python can't run USB
 # background tasks (zx_run, render, GC). 48 kHz mono 16-bit is ~98 bytes per ms (packet + 2-byte
@@ -56,6 +56,54 @@ def find_adapter():
                 formats, sample_rate=SAMPLE_RATE
             )
     return None, None
+
+
+def mic_feature_units(device):
+    """[(unit id, master control bits, audio control interface)] of the feature units on the
+    path into the adapter's USB streaming output terminal (the mic path), from the
+    configuration descriptor. Bits: 0x01 mute, 0x02 volume, 0x40 AGC."""
+    head = bytearray(9)
+    device.ctrl_transfer(0x80, 6, 0x0200, 0, head)
+    desc = bytearray(head[2] | head[3] << 8)
+    device.ctrl_transfer(0x80, 6, 0x0200, 0, desc)
+    units = {}  # id -> (kind, terminal type or controls, source ids)
+    outs = []
+    in_ac = False
+    ac_if = 0
+    i = 0
+    while i + 2 < len(desc) and desc[i]:
+        d = desc[i : i + desc[i]]
+        if d[1] == 4:  # interface: class-specific descriptors that follow belong to it
+            in_ac = d[5] == 1 and d[6] == 1  # audio, audio control
+            if in_ac:
+                ac_if = d[2]
+        elif d[1] == 0x24 and in_ac:
+            sub = d[2]
+            if sub == 3:  # output terminal
+                units[d[3]] = ("OT", d[4] | d[5] << 8, [d[7]])
+                outs.append(d[3])
+            elif sub in (4, 5):  # mixer, selector
+                units[d[3]] = ("U", 0, list(d[5 : 5 + d[4]]))
+            elif sub == 6:  # feature unit
+                ctl = d[6] if d[5] == 1 else d[6] | d[7] << 8
+                units[d[3]] = ("FU", ctl, [d[4]])
+        i += desc[i]
+    found = []
+    for out in outs:
+        if units[out][1] != 0x0101:  # USB streaming: the way to the host
+            continue
+        todo = list(units[out][2])
+        seen = set()
+        while todo:
+            u = todo.pop(0)
+            if u in seen or u not in units:
+                continue
+            seen.add(u)
+            kind, ctl, src = units[u]
+            if kind == "FU":
+                found.append((u, ctl, ac_if))
+            todo += src
+    return found
 
 
 class TapeIn:
@@ -100,10 +148,7 @@ class TapeIn:
                 % (self.rate, fmt.channel_count, 8 * fmt.bytes_per_sample)
             )
         device.set_configuration()
-        if (device.idVendor, device.idProduct) == CMEDIA:
-            self._feature(1, bytes((0,)))  # unmute
-            self._feature(7, bytes((0,)))  # AGC off
-            self._feature(2, struct.pack("<h", int(gain_db * 256)))
+        self.gain = self._setup_mic(gain_db)  # [(feature unit, gain dB or None)]
         self.buf = array.array("h", bytes(2 * chunk))
         self.raw = None  # debug: an array("h") poll() fills instead of decoding
         self.raw_n = 0
@@ -150,8 +195,44 @@ class TapeIn:
         log("tape in: %04x:%04x %s" % (dev.idVendor, dev.idProduct, dev.product))
         return cls(dev, fmt, log=log, **kw)
 
-    def _feature(self, cs, data):
-        self.device.ctrl_transfer(0x21, 0x01, cs << 8, CMEDIA_FEATURE_UNIT << 8, data)
+    def _setup_mic(self, gain_db):
+        """Unmute, AGC off and gain_db on every feature unit of the mic path."""
+        dev = self.device
+        try:
+            fus = mic_feature_units(dev)
+        except Exception as e:  # pylint: disable=broad-except
+            self.log("tape in: can't read the mic controls (%s)" % e)
+            fus = []
+        if not fus and (dev.idVendor, dev.idProduct) == CMEDIA:
+            fus = [(CMEDIA_FEATURE_UNIT, 0x43, 0)]
+        done = []
+        for unit, ctl, ac_if in fus:
+            index = unit << 8 | ac_if
+            gain = None
+            try:
+                if ctl & 0x01:
+                    dev.ctrl_transfer(0x21, 0x01, 0x0100, index, bytes((0,)))
+                if ctl & 0x40:
+                    dev.ctrl_transfer(0x21, 0x01, 0x0700, index, bytes((0,)))
+                if ctl & 0x02:
+                    raw = int(gain_db * 256)
+                    b = bytearray(2)
+                    # GET_MIN, GET_MAX: clamp to what the unit takes
+                    dev.ctrl_transfer(0xA1, 0x82, 0x0200, index, b)
+                    raw = max(raw, struct.unpack("<h", b)[0])
+                    dev.ctrl_transfer(0xA1, 0x83, 0x0200, index, b)
+                    raw = min(raw, struct.unpack("<h", b)[0])
+                    dev.ctrl_transfer(0x21, 0x01, 0x0200, index, struct.pack("<h", raw))
+                    dev.ctrl_transfer(0xA1, 0x81, 0x0200, index, b)
+                    gain = struct.unpack("<h", b)[0] / 256
+            except Exception as e:  # pylint: disable=broad-except
+                self.log("tape in: feature unit %d: %s" % (unit, e))
+            done.append((unit, gain))
+            self.log(
+                "tape in: mic feature unit %d, gain %s"
+                % (unit, "-" if gain is None else "%.1f dB" % gain)
+            )
+        return done
 
     @property
     def active(self):
