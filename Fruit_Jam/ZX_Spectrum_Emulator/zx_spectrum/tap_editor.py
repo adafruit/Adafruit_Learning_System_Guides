@@ -178,6 +178,27 @@ def spectrum_rgb(i):
     )
 
 
+def _nav(k, cur, n, page):
+    """New cursor index for a navigation key `k` (None if `k` isn't one)."""
+    if k == "up":
+        return cur - 1
+    if k == "down":
+        return cur + 1
+    if k == "pgup":
+        return cur - page
+    if k == "pgdn":
+        return cur + page
+    if k == "home":
+        return 0
+    if k == "end":
+        return n - 1
+    return None
+
+
+def _label(e):
+    return '"%s"' % e.name if e.header is not None else "the headerless block"
+
+
 class Editor:
     def __init__(
         self,
@@ -291,35 +312,20 @@ class Editor:
         except MemoryError:
             self.say("Not enough memory for that", "err")
 
-    def _nav(self, k, cur, n, page):
-        if k == "up":
-            return cur - 1
-        if k == "down":
-            return cur + 1
-        if k == "pgup":
-            return cur - page
-        if k == "pgdn":
-            return cur + page
-        if k == "home":
-            return 0
-        if k == "end":
-            return n - 1
-        return None
-
     def _key_list(self, k):
         n = len(self.entries)
         if k == "\x10":
             self.dump()
             return
         if self.grab:
-            new = self._nav(k, self.cur, n, LIST_ROWS)
+            new = _nav(k, self.cur, n, LIST_ROWS)
             if new is not None:
                 self._move_to(max(0, min(n - 1, new)))
             elif k in ("\n", "m", "esc", " "):
                 self.grab = False
                 self.say("Put down at %d" % (self.cur + 1))
             return
-        new = self._nav(k, self.cur, n, LIST_ROWS)
+        new = _nav(k, self.cur, n, LIST_ROWS)
         if new is not None:
             self.cur = new
             self._clamp()
@@ -376,7 +382,7 @@ class Editor:
             self._push()
             self._changed()
             self.grab = True
-            self.say("Moving %s" % self._label(self.entries[self.cur]))
+            self.say("Moving %s" % _label(self.entries[self.cur]))
         elif k in ("[1;2A", "[1;2B", "[1;5A", "[1;5B"):
             new = self.cur + (-1 if k.endswith("A") else 1)
             if 0 <= new < n:
@@ -395,9 +401,6 @@ class Editor:
             self.save()
         elif k == "t":
             self.copy_to_deck()
-
-    def _label(self, e):
-        return '"%s"' % e.name if e.header is not None else "the headerless block"
 
     def _move_to(self, new):
         if new == self.cur:
@@ -447,7 +450,7 @@ class Editor:
         self._clamp()
         self._changed()
         if len(gone) == 1:
-            self.say("Deleted %s (u undoes)" % self._label(gone[0]))
+            self.say("Deleted %s (u undoes)" % _label(gone[0]))
         else:
             self.say("Deleted %d entries (u undoes)" % len(gone))
 
@@ -494,7 +497,7 @@ class Editor:
                 write()
             return True
 
-        what = "%d entries" % len(ents) if len(ents) > 1 else self._label(ents[0])
+        what = "%d entries" % len(ents) if len(ents) > 1 else _label(ents[0])
         self.ask("Extract %s to: " % what, default, 40, ok)
 
     def _target_path(self, text):
@@ -571,7 +574,7 @@ class Editor:
 
     def _key_pick(self, k):
         paths, cur, top = self.pick
-        new = self._nav(k, cur, len(paths), LIST_ROWS)
+        new = _nav(k, cur, len(paths), LIST_ROWS)
         if new is not None:
             cur = max(0, min(len(paths) - 1, new))
             if cur < top:
@@ -843,7 +846,7 @@ class Editor:
         v = self.view
         page = ROWS - 3
         n = self.view_count()
-        new = self._nav(k, v["top"], n, page)
+        new = _nav(k, v["top"], n, page)
         if new is not None:
             v["top"] = max(0, min(max(0, n - page), new))
         elif k in ("q", "esc", "\n", "v"):

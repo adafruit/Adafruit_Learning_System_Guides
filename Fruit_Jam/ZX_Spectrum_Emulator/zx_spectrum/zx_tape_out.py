@@ -390,6 +390,15 @@ class TapeOut:
 
 GAP_AFTER_HEADER_S = 1.0  # the ROM's SAVE waits 1 s between header and data
 GAP_AFTER_DATA_S = 2.0  # between one SAVE and the next (a TZX's default pause is 1 s)
+
+
+def _gap_samples(prev, rate):
+    """Samples of silence to put after block `prev` (longer after data than a header)."""
+    if len(prev) == 19 and prev[0] == 0:
+        return int(GAP_AFTER_HEADER_S * rate)
+    return int(GAP_AFTER_DATA_S * rate)
+
+
 COPY_GC_LOW = 1024 * 1024  # bytes free: collect in the gap after a block, below this
 
 
@@ -415,14 +424,7 @@ class Copy:
             blk = bytes(bytearray(b))
             gap = 0
             if prev is not None:
-                gap = int(
-                    (
-                        GAP_AFTER_HEADER_S
-                        if len(prev) == 19 and prev[0] == 0
-                        else GAP_AFTER_DATA_S
-                    )
-                    * self.rate
-                )
+                gap = _gap_samples(prev, self.rate)
             out.queue(blk, gap)
             self.blocks.append(blk)
             prev = blk
@@ -514,14 +516,7 @@ def copy_seconds(blocks):
     prev = None
     for b in blocks:
         if prev is not None:
-            n += int(
-                (
-                    GAP_AFTER_HEADER_S
-                    if len(prev) == 19 and prev[0] == 0
-                    else GAP_AFTER_DATA_S
-                )
-                * FS
-            )
+            n += _gap_samples(prev, FS)
         n += block_samples(b)
         prev = b
     return n / FS

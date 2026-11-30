@@ -253,7 +253,7 @@ def tokenize(line, words):
         out.append(c)
         if c == 0x22:
             quote = True
-        name = (name and 0x30 <= c <= 0x39) or _is_letter(c)
+        name = _is_letter(c) or (name and 0x30 <= c <= 0x39)
         i += 1
     return bytes(out)
 
@@ -783,7 +783,8 @@ class HidKeyboard:
         if self.trace is not None:
             keys_hex = " ".join("%02x" % k for k in down)
             self.trace.append((self.nframe, "r", "%02x %s" % (mods, keys_hex)))
-            del self.trace[:-200]
+            # trace is set to a list from outside (Ctrl-] k); pylint only sees None
+            del self.trace[:-200]  # pylint: disable=unsupported-delete-operation
         for k in down:
             if k in self.down:
                 continue
