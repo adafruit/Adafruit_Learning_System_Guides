@@ -1,0 +1,12 @@
+SPDX-FileCopyrightText: 1982 Sinclair Research Ltd. (now owned by Amstrad plc)
+SPDX-License-Identifier: LicenseRef-Amstrad-Spectrum-ROM
+
+ZX Spectrum 48K ROM image, unaltered (md5 4c42a2f075212361c3117015b107ff68).
+Taken from Debian's spectrum-roms package (non-free section); upstream:
+https://www.chiark.greenend.org.uk/~cjwatson/code/spectrum-roms/
+
+Amstrad have kindly given their permission for the redistribution of their
+copyrighted material but retain that copyright.
+
+Included only for use with this emulator. Do not alter it, and do not charge
+for it. Full permission text: LICENSES/LicenseRef-Amstrad-Spectrum-ROM.txt
