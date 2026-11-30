@@ -51,22 +51,19 @@ int NUM_SCREENS = 3;  // change this number to add more screens
 
 
 //define a callback for key presses
-TrellisCallback blink(keyEvent evt){
+//define a callback for key presses
+void blink(keyEvent evt){
   // Check is the pad pressed?
   if (evt.bit.EDGE == SEESAW_KEYPAD_EDGE_RISING) {
     //trellis.pixels.setPixelColor(evt.bit.NUM, 0xFFFFFF); //on rising
   } else if (evt.bit.EDGE == SEESAW_KEYPAD_EDGE_FALLING) {
-  // or is the pad released?
-  //trellis.pixels.setPixelColor(m, Wheel(map(m*2, 0, trellis.pixels.numPixels(), 0, 255))); //off falling
-   x = evt.bit.NUM;
+    // or is the pad released?
+    x = evt.bit.NUM;
   }
 
   // Turn on/off the neopixels!
   trellis.pixels.show();
-
-  return 0;
-} 
-
+}
 
 
 /************ OLED Setup ***************/

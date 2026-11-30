@@ -17,6 +17,7 @@
 // can copy just the parts you need as a starting point for your own projects,
 // and strip comments once understood.
 
+
 // CONSTANTS, HEADERS and GLOBAL VARIABLES ---------------------------------
 
 // *** EDIT THIS VALUE TO MATCH THE ADAFRUIT PRODUCT ID FOR YOUR DISPLAY: ***
