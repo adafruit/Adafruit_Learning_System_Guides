@@ -64,7 +64,7 @@ while True:
         continue
     command = None
     try:
-        code = decoder.decode_bits(pulses, debug=False)
+        code = decoder.decode_bits(pulses)
         if len(code) > 3:
             command = code[2]
         print("Decoded:", command)
