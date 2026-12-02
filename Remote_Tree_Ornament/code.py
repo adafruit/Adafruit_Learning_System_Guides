@@ -22,32 +22,33 @@ decoder = adafruit_irremote.GenericDecode()
 received_code = bytearray(4)
 
 # IR Remote Mapping
+# (adafruit_irremote 5.0.0 and later; earlier versions decoded every bit inverted)
 '''
- 1: [255, 2, 247, 8]
- 2: [255, 2, 119, 136]
- 3: [255, 2, 183, 72]
- 4: [255, 2, 215, 40]
- 5: [255, 2, 87, 168]
- 6: [255, 2, 151, 104]
- 7: [255, 2, 231, 24]
- 8: [255, 2, 103, 152]
- 9: [255, 2, 167, 88]
- 0: [255, 2, 207, 48]
+ 1: [0, 253, 8, 247]
+ 2: [0, 253, 136, 119]
+ 3: [0, 253, 72, 183]
+ 4: [0, 253, 40, 215]
+ 5: [0, 253, 168, 87]
+ 6: [0, 253, 104, 151]
+ 7: [0, 253, 24, 231]
+ 8: [0, 253, 152, 103]
+ 9: [0, 253, 88, 167]
+ 0: [0, 253, 48, 207]
 
-^ : [255, 2, 95, 160]
-v : [255, 2, 79, 176]
-> : [255, 2, 175, 80]
-< : [255, 2, 239, 16]
+^ : [0, 253, 160, 95]
+v : [0, 253, 176, 79]
+> : [0, 253, 80, 175]
+< : [0, 253, 16, 239]
 
-Enter: [255, 2, 111, 144]
-Setup: [255, 2, 223, 32]
-Stop/Mode: [255, 2, 159, 96]
-Back: [255, 2, 143, 112]
+Enter: [0, 253, 144, 111]
+Setup: [0, 253, 32, 223]
+Stop/Mode: [0, 253, 96, 159]
+Back: [0, 253, 112, 143]
 
-Vol - : [255, 2, 255, 0]
-Vol + : [255, 2, 191, 64]
+Vol - : [0, 253, 0, 255]
+Vol + : [0, 253, 64, 191]
 
-Play/Pause: [255, 2, 127, 128]
+Play/Pause: [0, 253, 128, 127]
 '''
 
 RED = (255, 0, 0)
@@ -86,30 +87,30 @@ while True:
     except MemoryError as e:
         print("Memory error: ", e)
 
-    if not command:
+    if command is None:
         continue
     last_command = command
 
     print("----------------------------")
     red_led.value = False
 
-    if command == 247:  # IR button 1
+    if command == 8:  # IR button 1
         pixels.fill(RED)
-    elif command == 119:  # 2
+    elif command == 136:  # 2
         pixels.fill(GREEN)
-    elif command == 183:  # 3
+    elif command == 72:  # 3
         pixels.fill(WHITE)
-    elif command == 215:  # 4
+    elif command == 40:  # 4
         pixels.fill(BLUE)
-    elif command == 87:  # 5
+    elif command == 168:  # 5
         pixels.fill(PINK)
-    elif command == 151:  # 6
+    elif command == 104:  # 6
         pixels.fill(YELLOW)
-    elif command == 231:  # 7
+    elif command == 24:  # 7
         pixels.fill(PURPLE)
-    elif command == 103:  # 8
+    elif command == 152:  # 8
         pixels.fill(TEAL)
-    elif command == 167:  # 9
+    elif command == 88:  # 9
         pixels.fill(ORANGE)
-    elif command == 207:
+    elif command == 48:
         pixels.fill(BLACK)  # 0/10+
