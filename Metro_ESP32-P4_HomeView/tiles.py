@@ -1,10 +1,16 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 Liz Clark for Adafruit Industries
+# SPDX-FileCopyrightText: 2026 Mikey Sklar for Adafruit Industries
 #
 # SPDX-License-Identifier: MIT
+# pylint: disable=attribute-defined-outside-init
 
 """
 Tiles for the home dashboard: each tile is one rounded rectangle on a page
 code.py decides where tiles go (from config.json) and feeds them data
+
+Pedro's additions to Liz's tiles: TILE_PRESSED / Tile.highlight() for touch-down
+feedback, the moon (moon_phase, draw_moon, MoonTile), exposure cycling and a
+"No camera found" fallback on LiveTile, and PhotoTile surviving a bad photo.
 """
 
 import binascii
@@ -18,7 +24,7 @@ import mipicsi
 import vectorio
 import videocore
 import adafruit_ov5647
-from adafruit_display_text import label
+from adafruit_display_text import bitmap_label
 from adafruit_display_shapes.multisparkline import MultiSparkline
 from adafruit_display_shapes.roundrect import RoundRect
 from adafruit_displayio_layout.widgets.switch_round import SwitchRound
@@ -32,6 +38,7 @@ WHITE = 0xFFFFFF       # text
 GREY = 0x8E8E93        # captions, and the dimmer when the light is off
 TRACK = 0x3A3A3C       # empty part of gauge rings, graph grid lines
 TILE_COLOR = 0x1C1C1E  # tile backgrounds
+TILE_PRESSED = 0x2C2C2E  # tile background while a finger is on it
 GREEN = 0x30D158       # light switch when on, connection dot when online
 YELLOW = 0xFFD60A      # dimmer fill when the light is on
 ORANGE = 0xFF9F0A      # forecast line, clock center
@@ -40,11 +47,16 @@ BLUE = 0x0A84FF        # gauges that have no bands
 TEMP_SCALE = 3  # text scale for large temperatures
 
 def text(string, font, color, anchor, pos, *, scale=1):
-    """Make a label."""
+    """Make a label. bitmap_label draws the whole string into one bitmap, so each
+    label is a single object on the screen tree (label.Label makes one per glyph),
+    which matters for the LVGL display engine's memory."""
     cap = font.get_glyph(ord("M")).height * scale
-    return label.Label(font, text=string, color=color, scale=scale, base_alignment=True,
-                       anchor_point=(anchor[0], 0),
-                       anchored_position=(pos[0], pos[1] - round(anchor[1] * cap)))
+    # Anchor on the baseline (anchor_point y of -1.0 means the baseline when
+    # base_alignment is on): the same place in both label classes, whatever the
+    # font's ascent. The baseline sits one capital height below the text's top.
+    return bitmap_label.Label(font, text=string, color=color, scale=scale, base_alignment=True,
+                              anchor_point=(anchor[0], -1.0),
+                              anchored_position=(pos[0], pos[1] + round((1 - anchor[1]) * cap)))
 
 def format_time(now):
     """A time as text, like "2:30 PM"."""
@@ -102,12 +114,19 @@ class Tile(displayio.Group):
         self.name = name
         self.width = self.height = 0
         self.drag_area = (0, 0, 0, 0)
+        self.bg = None  # made by resize()
 
     def resize(self, width, height):
         self.width, self.height = width, height
-        self.append(RoundRect(0, 0, width, height, 28, fill=TILE_COLOR))
+        self.bg = RoundRect(0, 0, width, height, 28, fill=TILE_COLOR)
+        self.append(self.bg)
         if self.SHOW_NAME:
             self.append(text(self.name, SMALL, WHITE, (0, 0), (24, 24)))
+
+    def highlight(self, on):
+        """Instant feedback on touch-down (respond on press, not on release)."""
+        if self.bg is not None:
+            self.bg.fill = TILE_PRESSED if on else TILE_COLOR
 
     def press(self, point):
         """Finger down. Returns True if it's in the drag area, which makes the touch
@@ -336,10 +355,11 @@ class GraphTile(Tile):
         plot_x, plot_y, plot_w, plot_h = self.plot
         for i, (color, _) in enumerate(self.series):
             side = (1.0, plot_x - 14) if i == 0 else (0.0, plot_x + plot_w + 14)
-            labels = [text("--", SMALL, color, (side[0], 0.5),
-                           (side[1], plot_y + j * (plot_h - 1) // 2)) for j in range(3)]
-            for item in labels:
-                self.append(item)
+            labels = []
+            for j in range(3):  # a loop, not a comprehension: one less frame on the pystack
+                labels.append(text("--", SMALL, color, (side[0], 0.5),
+                                   (side[1], plot_y + j * (plot_h - 1) // 2)))
+                self.append(labels[-1])
             self.y_labels.append(labels)
         line_w = plot_w - 2 * self.INSET
         for x, caption in self.x_labels:
@@ -476,6 +496,20 @@ class LightTile(Tile):
         self.dragging = super().press(point)
         return self.dragging
 
+    def nudge(self, step):
+        """Move the dimmer by step (of 255), from the gamepad's triggers. An off
+        light counts as 0, so raising it turns it on low. Returns True if
+        anything changed; the caller sends color() on (not on_change, so a held
+        trigger doesn't send every step)."""
+        level = max(0, min(255, (self.level if self.on else 0) + step))
+        if level == (self.level if self.on else 0):
+            return False
+        self.on = level > 0
+        if self.on:
+            self.level = level  # turning off keeps the remembered level, like the switch
+        self.show()
+        return True
+
     def drag(self, point):
         """The dimmer follows the finger."""
         position = point[0] - self.left
@@ -500,6 +534,11 @@ class LightTile(Tile):
 class PhotoTile(Tile):
     """The latest JPEG photo from a feed (sent as base64 text)"""
 
+    # The decoded photo's bitmap, kept between photos (and between rebuilds of
+    # the page) and reused whenever the next photo decodes to the same size,
+    # so a 240 KB block isn't asked for every time.
+    canvas = None
+
     def __init__(self, name):
         super().__init__(name)
         self.decoder = jpegio.JpegDecoder()
@@ -515,8 +554,12 @@ class PhotoTile(Tile):
         self.area = (16, 60, width - 32, height - 76)
 
     def show_photo(self, base64_text):
-        jpeg = binascii.a2b_base64(base64_text)
-        width, height = self.decoder.open(jpeg)
+        try:
+            jpeg = binascii.a2b_base64(base64_text)
+            width, height = self.decoder.open(jpeg)
+        except (ValueError, RuntimeError, MemoryError) as e:
+            print("Couldn't read the photo:", e)
+            return
         area_x, area_y, area_w, area_h = self.area
         # jpegio can shrink by 2, 4 or 8 while decoding; shrink until the photo fits
         shrink = 0
@@ -526,7 +569,15 @@ class PhotoTile(Tile):
         height = (height + (1 << shrink) - 1) >> shrink
         if self.photo:
             self.photo.pop()  # free the old photo first
-        bitmap = displayio.Bitmap(width, height, 65535)
+        bitmap = PhotoTile.canvas
+        if bitmap is None or bitmap.width != width or bitmap.height != height:
+            try:
+                PhotoTile.canvas = None
+                bitmap = PhotoTile.canvas = displayio.Bitmap(width, height, 65535)
+            except MemoryError as e:
+                print("No memory for the photo:", e)
+                self.status.text = "Photo too big to show"
+                return
         self.decoder.decode(bitmap, scale=shrink)
         zoom = max(1, min(area_w // width, area_h // height))  # enlarge small photos
         self.photo.scale = zoom
@@ -538,6 +589,72 @@ class PhotoTile(Tile):
 
     def receive(self, value):
         self.show_photo(value)
+
+# ---------- Moon ----------
+# Mean-synodic-month phase from a reference new moon: good to about half a day
+# against a real ephemeris, which is plenty for a wall display. No network.
+NEW_MOON = 947182440            # 2000-01-06 18:14 UTC, a known new moon (Unix time)
+SYNODIC = 29.530588853 * 86400  # mean lunar month, in seconds
+MOON_LIT, MOON_DARK = 0xE9E4D6, TRACK
+PHASE_NAMES = ("New Moon", "Waxing Crescent", "First Quarter", "Waxing Gibbous",
+               "Full Moon", "Waning Gibbous", "Last Quarter", "Waning Crescent")
+QUARTER_NAMES = ("New Moon", "First Quarter", "Full Moon", "Last Quarter")
+
+
+def moon_phase(unix_utc):
+    """0 = new, 0.25 = first quarter, 0.5 = full, 0.75 = last quarter."""
+    return ((unix_utc - NEW_MOON) / SYNODIC) % 1.0
+
+
+def moon_palette():
+    palette = displayio.Palette(3)
+    palette.make_transparent(0)
+    palette[1], palette[2] = MOON_LIT, MOON_DARK
+    return palette
+
+
+def draw_moon(bitmap, r, phase):
+    """Shade a (2r+1)-square bitmap: 1 = lit, 2 = dark. The terminator is an
+    ellipse whose half-width follows cos(2*pi*phase); waxing (phase < 0.5) is lit
+    on the right, waning on the left (northern hemisphere)."""
+    t = math.cos(2 * math.pi * phase)
+    for y in range(-r, r + 1):
+        w = math.sqrt(r * r - y * y)
+        edge = w * t if phase < 0.5 else -w * t
+        for x in range(-int(w), int(w) + 1):
+            lit = x > edge if phase < 0.5 else x < edge
+            bitmap[x + r, y + r] = 1 if lit else 2
+
+
+class MoonTile(Tile):
+    """Tonight's moon: shaded disc, phase name and illumination. code.py calls
+    set_time(unix_utc) along with the clock."""
+
+    def resize(self, width, height):
+        super().resize(width, height)
+        self.r = min(width, height) // 4
+        d = 2 * self.r + 1
+        self.bitmap = displayio.Bitmap(d, d, 3)
+        cx, cy = width // 2, height // 2 - 12
+        self.append(displayio.TileGrid(self.bitmap, pixel_shader=moon_palette(),
+                                       x=cx - self.r, y=cy - self.r))
+        self.phase_label = text("--", SMALL, WHITE, (0.5, 0.5), (width // 2, height - 58))
+        self.percent = text("", SMALL, GREY, (0.5, 0.5), (width // 2, height - 30))
+        self.append(self.phase_label)
+        self.append(self.percent)
+        self.shown = None
+
+    def set_time(self, unix_utc):
+        phase = moon_phase(unix_utc)
+        lit = (1 - math.cos(2 * math.pi * phase)) / 2
+        key = (round(lit * 100), int((phase * 8 + 0.5) % 8))
+        if key == self.shown:
+            return
+        self.shown = key
+        draw_moon(self.bitmap, self.r, phase)
+        self.phase_label.text = PHASE_NAMES[key[1]]
+        self.percent.text = f"{key[0]}% lit"
+
 
 def spoke(angle, start, end, width):
     """Polygon points for a straight spoke pointing at angle"""
@@ -589,33 +706,82 @@ class ClockTile(Tile):
         self.hands.hidden = False
 
 class LiveTile(Tile):
-    """Live video from the camera."""
+    """Live video from the camera (or "No camera found" if there isn't one).
+    Tap the tile to cycle the exposure."""
+
+    # "Auto" is the sensor's own AE loop; the others set exposure lines and analog
+    # gain directly. Exposure is in lines of the 640x480 mode (4 .. vts-4, ~500);
+    # gain 16 = 1x. None for exposure = the mode's maximum (one frame).
+    EXPOSURES = (("Auto", None, None), ("Bright", None, 400), ("Dim", 160, 24))
+
+    # The camera, its 600 KB frame and the VideoBuffer are made once and shared
+    # by every LiveTile built afterwards (pages are rebuilt each time a tab is
+    # shown; a fresh 600 KB block each time soon can't be found in one piece).
+    shared = None   # (sensor, camera, frame, video) or False once a camera wasn't found
 
     def __init__(self, name, i2c):
         super().__init__(name)
-        self.sensor = adafruit_ov5647.OV5647(i2c, reset_pin=board.CAMERA_RESET)
-        self.sensor.mode = adafruit_ov5647.Mode.R640X480
-        self.camera = mipicsi.Camera(self.sensor, output_format=mipicsi.PixelFormat.RGB565)
-        self.frame = bytearray(self.sensor.width * self.sensor.height * 2)  # 2 bytes a pixel
-        self.video = videocore.VideoBuffer(self.frame)
+        self.video = self.camera = self.sensor = self.frame = None
+        self.exposure_index = 0
+        self.mode_label = None  # made by resize()
+        if LiveTile.shared is None:
+            try:
+                sensor = adafruit_ov5647.OV5647(i2c, reset_pin=board.CAMERA_RESET)
+                sensor.mode = adafruit_ov5647.Mode.R640X480
+                camera = mipicsi.Camera(sensor, output_format=mipicsi.PixelFormat.RGB565)
+                frame = bytearray(sensor.width * sensor.height * 2)  # 2 bytes a pixel
+                LiveTile.shared = (sensor, camera, frame, videocore.VideoBuffer(frame))
+            except (OSError, RuntimeError, ValueError, AttributeError, MemoryError) as e:
+                print("No live camera:", e)
+                LiveTile.shared = False
+        if LiveTile.shared:
+            self.sensor, self.camera, self.frame, self.video = LiveTile.shared
         self.video_offset = (0, 0)  # set by resize()
 
     def resize(self, width, height):
         super().resize(width, height)
+        if self.camera is None:
+            self.append(text("No camera found", MEDIUM, GREY, (0.5, 0.5),
+                             (width // 2, height // 2)))
+            return
         video_w, video_h = self.sensor.width, self.sensor.height
         # Where the video goes, relative to this tile's top left corner
         self.video_offset = ((width - video_w) // 2, 60 + (height - 76 - video_h) // 2)
+        self.mode_label = text("Exposure: Auto  -  tap to change", SMALL, GREY, (1.0, 0),
+                               (width - 24, 24))
+        self.append(self.mode_label)
+
+    def cycle_exposure(self):
+        """Next exposure mode; takes effect immediately, even while streaming."""
+        if self.camera is None:
+            return
+        self.exposure_index = (self.exposure_index + 1) % len(self.EXPOSURES)
+        name, lines, gain = self.EXPOSURES[self.exposure_index]
+        try:
+            if gain is None:
+                self.sensor.auto_exposure = True
+            else:
+                self.sensor.auto_exposure = False
+                longest = self.sensor.mode.vts - 4
+                self.sensor.exposure = longest if lines is None else min(lines, longest)
+                self.sensor.analog_gain = gain
+            self.mode_label.text = f"Exposure: {name}  -  tap to change"
+        except (OSError, ValueError) as e:
+            print("Exposure change failed:", e)
+
+    def release(self, point):
+        self.cycle_exposure()
 
     def start(self, layer, tile_x, tile_y):
         """Show the video on layer (the top-level Group). tile_x and tile_y are
         this tile's position on the screen."""
-        if not self.video.playing:
+        if self.video is not None and not self.video.playing:
             self.video.play(self.camera)
             self.video.x = tile_x + self.video_offset[0]
             self.video.y = tile_y + self.video_offset[1]
             layer.append(self.video)
 
     def stop(self, layer):
-        if self.video.playing:
+        if self.video is not None and self.video.playing:
             self.video.stop()
             layer.remove(self.video)
