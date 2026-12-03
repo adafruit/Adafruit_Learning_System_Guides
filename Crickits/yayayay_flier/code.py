@@ -64,7 +64,7 @@ while True:
     if len(pulsein) > 25:  # check in any IR data came in
         pulses = decoder.read_pulses(pulsein)
     try:
-        code = decoder.decode_bits(pulses, debug=False)
+        code = decoder.decode_bits(pulses)
         if code in (REMOTE_FORWARD, REMOTE_BACKWARD, REMOTE_PAUSE):
             # we only listen to a few different codes
             command = code

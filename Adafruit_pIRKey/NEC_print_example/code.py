@@ -24,7 +24,7 @@ while True:
     pulses = decoder.read_pulses(pulsein)
     print("\tHeard", len(pulses), "Pulses:", pulses)
     try:
-        code = decoder.decode_bits(pulses, debug=False)
+        code = decoder.decode_bits(pulses)
         led[0] = (0, 100, 0)                         # flash green
         print("Decoded:", code)
     except adafruit_irremote.IRNECRepeatException:   # unusual short code!

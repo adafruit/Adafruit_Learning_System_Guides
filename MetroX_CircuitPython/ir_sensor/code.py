@@ -33,7 +33,7 @@ while True:
         continue
 
     try:
-        code = decoder.decode_bits(pulses, debug=False)
+        code = decoder.decode_bits(pulses)
     except adafruit_irremote.IRNECRepeatException:
         print("NEC Code Repeated, doing last command")
         code = last_code

@@ -62,7 +62,7 @@ while True:
     pulses = decoder.read_pulses(pulsein)
     #print("\tHeard", len(pulses), "Pulses:", pulses)
     try:
-        code = decoder.decode_bits(pulses, debug=False)
+        code = decoder.decode_bits(pulses)
         print("Decoded:", code)
         # Reads 4-byte code transmitted by NEC remotes and
         # sends a matching key command
