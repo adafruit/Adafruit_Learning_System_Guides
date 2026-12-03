@@ -16,9 +16,10 @@ eject the SD card drive, then press the sync button in the lower left of
 the touch UI. The SD card drive will re-connect to the computer after a
 few seconds with the latest files listed.
 
-By default a recording is kept in RAM and written to the card after it stops,
-which limits its length to about a minute. WRITE_WHILE_RECORDING = True
-writes as it records instead, with no limit but with dropouts.
+The recording is written to the card while it records, so its length is
+limited only by the card's free space (and a WAV file's 4 GB). It needs
+CircuitPython 11.0.0-beta.0 or newer, whose USB host keeps receiving the
+microphone while the card is being written.
 """
 
 import array
@@ -68,14 +69,18 @@ SD_FREQUENCY = 40_000_000
 # brings it back with the new files. It has to stay out long enough for the
 # computer's media poll to see it (Linux polls every 2 s).
 SD_EJECT_MS = 3000
-# False keeps the recording in RAM until it stops, then writes it to the card:
-# no dropouts from the card, but at most about a minute (see the docstring).
-WRITE_WHILE_RECORDING = False
-RAM_RESERVE = 2_000_000  # heap left free beside the recording buffer
+# Audio waits in RAM for its turn to be written to the card. The card now and
+# then takes much longer than usual for a write; this rides that out.
+BUFFER_SECONDS = 4
 SD_BLOCK = 512
-SAVE_CHUNK = 128 * 1024  # bytes written to the card per write while saving
-SAVE_WRITES_PER_FRAME = 2  # about 40 ms of writing per frame
-STREAM_CHUNK = 64 * 1024  # bytes per write when WRITE_WHILE_RECORDING
+# Bytes written to the card at a time while recording, in whole SD blocks. The
+# code waits for each write, so a smaller write keeps the display smoother.
+WRITE_CHUNK = 16 * 1024
+SAVE_WRITES_PER_FRAME = 4  # writes per frame to empty the buffer after a stop
+# Space left free on the card when recording until it's full.
+CARD_RESERVE = 1024 * 1024
+# A WAV file's sizes are 32-bit, and a FAT file is less than 4 GiB.
+MAX_WAV_BYTES = 0xFFFFFFFF
 TAP_LOCKOUT_MS = 400  # ignore a second tap this soon after the first
 TOUCH_I2C_FREQUENCY = 400_000  # the board I2C bus's 100 kHz costs dropouts; 1 MHz fails
 # The touch controller keeps a touch's report until it's read, so a short tap
@@ -120,9 +125,9 @@ WIPE_PAGE = False
 # Blank columns kept ahead of the sweep cursor, so that the newest audio is
 # always drawn next to blank space rather than the previous pass.
 BLANK_AHEAD_COLUMNS = 30
-ERASE_COLUMNS = 40  # old page columns wiped per refresh, about 20 ms of redraw
-# Columns per arrayblit of the wipe. Background tasks, which must queue the
-# microphone's next USB packet every millisecond, don't run during one call.
+ERASE_COLUMNS = 16  # old page columns wiped per refresh, about 7 ms of redraw
+# Columns per fill of the wipe. Background tasks, which move the microphone's
+# audio along, don't run during one call.
 ERASE_BLIT_COLUMNS = 8
 FRAME_MS = 33  # at most about 30 refreshes a second
 # The toolbar's two lines of text, between the clock and the level meter.
@@ -136,8 +141,16 @@ MONO_BAR_HEIGHT = 34
 METER_BAR_GAP = 6
 METER_DB = 60  # the meter shows -60 dB to 0 dB
 PEAK_HOLD_MS = 1500
+# The meter is redrawn every this many frames. Its redraw is a good part of a
+# frame's, and the microphone loses more USB packets the more is redrawn.
+METER_FRAMES = 3
 DB_PER_LOG = 20 / math.log(10)  # this build's math has no log10
 SAMPLE_RATE = 48000
+# Frames the microphone hands on at a time. About two of these wait between the
+# microphone and the tap, which rides out the pauses of the display and the
+# card without silence. Larger is safer and only adds latency: 1024 is 21 ms
+# at 48 kHz.
+MIC_BUFFER_FRAMES = 1024
 
 # Theme colors: slate grey around a darker waveform, with light text.
 TOOLBAR_COLOUR = 0x535B68
@@ -288,6 +301,7 @@ def start_microphone():
         bit_depth=8 * mic_format.bytes_per_sample,
         samples_signed=mic_format.samples_signed,
         max_packet_size=mic_format.max_packet_size,
+        buffer_frames=MIC_BUFFER_FRAMES,
     )
     return mic, (power, port, device)
 
@@ -386,15 +400,23 @@ def wav_header(rate, channels, data_bytes):
     )
 
 
-class Recorder:
-    """Keeps a recording in a RAM buffer and writes it to a WAV file on the SD card.
+def free_bytes():
+    """How many bytes of audio a recording can have: the card's free space, at most 4 GB."""
+    stats = os.statvfs(SD_MOUNT)
+    free = stats[0] * stats[4] - CARD_RESERVE  # block size * free blocks
+    return max(0, min(free, MAX_WAV_BYTES - 44))
 
-    The buffer is a ring of whole columns of audio. Each column has its own
+
+class Recorder:
+    """Writes a recording to a WAV file on the SD card as it records.
+
+    The audio passes through a RAM buffer on its way to the card: a ring of
+    whole columns of audio, BUFFER_SECONDS long. Each column has its own
     memoryview, made in advance, that the tap reads into and the waveform is
     drawn from: copying a column in viper instead took 0.2 ms, enough to
     double the dropouts, and assigning to a memoryview slice moves the rest of
-    the buffer as well. The file is opened by the first write, and its header
-    gets the length when it's closed.
+    the buffer as well. The main loop writes the buffer to the card a chunk at
+    a time. The file's header gets the length when it's closed.
     """
 
     def __init__(self, rate, channels, column_bytes):
@@ -402,48 +424,62 @@ class Recorder:
         self.channels = channels
         self.column_bytes = column_bytes
         self.bytes_per_second = rate * channels * 2
-        self.number = 1
-        for name in os.listdir(RECORD_DIRECTORY):
-            if name.startswith("rec_") and name.endswith(".wav"):
-                try:
-                    self.number = max(self.number, int(name[4:-4]) + 1)
-                except ValueError:
-                    pass
         # Whole columns, and whole SD blocks so that the card's writes stay aligned.
         unit = column_bytes
         while unit % SD_BLOCK:
             unit += column_bytes
+        size = (BUFFER_SECONDS * self.bytes_per_second + unit - 1) // unit * unit
         gc.collect()
-        size = (gc.mem_free() - RAM_RESERVE) // unit * unit
-        self.buffer = None
-        while self.buffer is None and size > 0:
-            try:
-                self.buffer = bytearray(size)
-            except MemoryError:  # the free memory isn't all in one piece
-                size = (size * 9 // 10) // unit * unit
+        self.buffer = bytearray(size)
         self.capacity = size
         self.view = memoryview(self.buffer)
         self.columns = [
             self.view[i : i + column_bytes] for i in range(0, size, column_bytes)
         ]
         self.file = None
-        self.path = None
-        self.start()
+        self.limit = 0
+        self.pending = 0
+        self.number = 1
+        self.find_next()
+
+    def find_next(self):
+        """Name the next recording after the highest number in the folder."""
+        for name in os.listdir(RECORD_DIRECTORY):
+            if name.startswith("rec_") and name.endswith(".wav"):
+                try:
+                    self.number = max(self.number, int(name[4:-4]) + 1)
+                except ValueError:
+                    pass
+        self.path = "%s/rec_%04d.wav" % (RECORD_DIRECTORY, self.number)
+        self.name = self.path[len(RECORD_DIRECTORY) + 1 :]
 
     @property
     def seconds(self):
-        """The longest recording that fits in RAM."""
-        return self.capacity // self.bytes_per_second
+        """How long a recording can be."""
+        return free_bytes() // self.bytes_per_second
 
     def start(self):
-        """Start a new recording and give it the next file name."""
-        self.path = "%s/rec_%04d.wav" % (RECORD_DIRECTORY, self.number)
-        self.name = self.path[len(RECORD_DIRECTORY) + 1 :]
+        """Open the next file and start writing a recording to it."""
+        # The card may have been to a computer since the last recording.
+        self.find_next()
+        self.limit = free_bytes() // self.column_bytes * self.column_bytes
+        self.file = open(self.path, "wb")
+        self.file.write(wav_header(self.rate, self.channels, 0))
         self.write_at = 0
         self.read_at = 0
         self.pending = 0  # bytes in the buffer, not yet written
         self.recorded = 0
         self.written = 0
+
+    @property
+    def seconds_left(self):
+        """How much longer the recording can go on."""
+        return (self.limit - self.recorded) // self.bytes_per_second
+
+    @property
+    def full(self):
+        """True when the card or the file has no room for another column."""
+        return self.recorded + self.column_bytes > self.limit
 
     def next_column(self):
         """The buffer for the next column's samples, or None if the buffer is full."""
@@ -460,9 +496,6 @@ class Recorder:
 
     def write(self, limit):
         """Write up to limit bytes of the buffer to the card."""
-        if self.file is None:
-            self.file = open(self.path, "wb")
-            self.file.write(wav_header(self.rate, self.channels, 0))
         size = min(limit, self.pending, self.capacity - self.read_at)
         if size:
             self.file.write(self.view[self.read_at : self.read_at + size])
@@ -474,9 +507,13 @@ class Recorder:
         return size
 
     def finish(self):
-        """Write the length into the header and close the file. Returns its length in seconds."""
+        """Write what's left, put the length in the header and close the file.
+
+        Returns the recording's length in seconds."""
         if self.file is None:
             return 0
+        while self.pending:
+            self.write(self.capacity)
         self.file.seek(0)
         self.file.write(wav_header(self.rate, self.channels, self.written))
         self.file.close()
@@ -485,15 +522,25 @@ class Recorder:
         return self.written / self.bytes_per_second
 
     def abandon(self):
-        """Close the file after an error, keeping what was written."""
-        if self.file is not None:
-            try:
-                self.file.close()
-            except OSError:
-                pass
-            self.file = None
-        self.number += 1
+        """Close the file after a write failed, keeping what was written.
+
+        Returns the length in seconds of what was kept."""
         self.pending = 0
+        if self.file is None:
+            return 0
+        try:
+            # Rewriting the header needs no new space, so it works on a full card.
+            self.file.seek(0)
+            self.file.write(wav_header(self.rate, self.channels, self.written))
+        except OSError:
+            pass
+        try:
+            self.file.close()
+        except OSError:
+            pass
+        self.file = None
+        self.number += 1
+        return self.written / self.bytes_per_second
 
 
 class Meter:
@@ -624,11 +671,14 @@ def make_ruler():
     return group, labels
 
 
-def blank_columns(wave, blank_slice, height, start, end):
-    """Blank page columns start to end, a few at a time so that background tasks keep up."""
+def blank_columns(wave, spans, start, end):
+    """Blank page columns start to end, a few at a time so that background tasks keep up.
+
+    spans are the (top, bottom, colour) bands of a blank column."""
     while start < end:
         last = min(end, start + ERASE_BLIT_COLUMNS)
-        bitmaptools.arrayblit(wave, blank_slice, 0, start, height, last)
+        for top, bottom, colour in spans:
+            bitmaptools.fill_region(wave, start, top, last, bottom, colour)
         start = last
 
 
@@ -804,6 +854,9 @@ class SyncButton:
 
 
 def minutes(seconds):
+    """seconds as m:ss, or h:mm:ss from an hour."""
+    if seconds >= 3600:
+        return "%d:%02d:%02d" % (seconds // 3600, seconds // 60 % 60, seconds % 60)
     return "%d:%02d" % (seconds // 60, seconds % 60)
 
 
@@ -811,8 +864,6 @@ def ready_info(recorder):
     """The info line while stopped: the next file and how long it can be."""
     if recorder is None:
         return "Recording is off"
-    if WRITE_WHILE_RECORDING:
-        return "Next: %s" % recorder.name
     return "Next: %s  %s max" % (recorder.name, minutes(recorder.seconds))
 
 
@@ -838,7 +889,9 @@ def main():
     band -= 1 - band % 2  # odd, so that zero is a pixel row
     height = channels * band + (channels - 1) * CHANNEL_GAP
 
-    # Bitmap rows are screen columns, so that each column is one row and a cheap blit.
+    # Each column of audio is one column of the bitmap. (The bitmap isn't
+    # transposed to make a column one row: the LVGL displayio of CircuitPython 11
+    # doesn't support transpose_xy.)
     palette = displayio.Palette(WAVE_PALETTE_SIZE)
     palette[_audiograph.BACKGROUND] = WAVE_BACKGROUND
     palette[_audiograph.WAVE] = WAVE_COLOUR
@@ -848,19 +901,16 @@ def main():
     palette[CURSOR] = CURSOR_COLOUR
     palette[_audiograph.MONITOR_WAVE] = MONITOR_WAVE_COLOUR
     palette[_audiograph.MONITOR_RMS] = MONITOR_RMS_COLOUR
-    wave = displayio.Bitmap(height, PAGE_COLUMNS, WAVE_PALETTE_SIZE)
-    blank = bytearray(height)
-    for ch in range(1, channels):
-        start = ch * (band + CHANNEL_GAP) - CHANNEL_GAP
-        for y in range(start, start + CHANNEL_GAP):
-            blank[y] = _audiograph.GAP
-    blank_slice = blank * ERASE_BLIT_COLUMNS
-    for column in range(0, PAGE_COLUMNS, ERASE_BLIT_COLUMNS):
-        last = min(PAGE_COLUMNS, column + ERASE_BLIT_COLUMNS)
-        bitmaptools.arrayblit(wave, blank_slice, 0, column, height, last)
-    cursor = bytes([CURSOR]) * height
+    wave = displayio.Bitmap(PAGE_COLUMNS, height, WAVE_PALETTE_SIZE)
+    # A blank column: each channel's band, with a gap between channels.
+    blank_spans = []
+    for ch in range(channels):
+        top = ch * (band + CHANNEL_GAP)
+        if ch:
+            blank_spans.append((top - CHANNEL_GAP, top, _audiograph.GAP))
+        blank_spans.append((top, top + band, _audiograph.BACKGROUND))
+    blank_columns(wave, blank_spans, 0, PAGE_COLUMNS)
     grid = displayio.TileGrid(wave, pixel_shader=palette, x=WAVE_X, y=TRACK_Y)
-    grid.transpose_xy = True
 
     root = displayio.Group()
     root.append(rectangle(TRACK_BACKGROUND, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT))
@@ -882,7 +932,6 @@ def main():
     samples = array.array("h", [0] * (frames * channels))
     tap = audiotap.Tap(capacity=0.5)
     sink = AudioFileWriter(None)
-    # The rest of the heap, less a reserve, holds the recording.
     recorder = None
     if card is not None:
         recorder = Recorder(rate, channels, len(samples) * 2)
@@ -903,6 +952,7 @@ def main():
     config = array.array("i", [frames, channels, band, CHANNEL_GAP, 1])
     peaks = array.array("i", [0] * channels)
     frame_peaks = array.array("i", [0] * channels)
+    meter_due = 0
     column = 0
     page = 0
     erase_from = PAGE_COLUMNS  # nothing to wipe until the first page is full
@@ -917,9 +967,7 @@ def main():
     dropout_count = 0
     mic_drops = 0
     tap_drops = 0
-    buffer_drops = (
-        0  # columns that didn't fit in the buffer, when WRITE_WHILE_RECORDING
-    )
+    buffer_drops = 0  # columns that didn't fit in the buffer: the card fell behind
     saved = []
     ejected_at = None  # when eject_sd() unmounted the card, until it's mounted again
     touch_due = False
@@ -936,19 +984,19 @@ def main():
             drew = False
             while tap.available >= len(samples):
                 audio = samples
-                if state == RECORDING:
-                    audio = recorder.next_column()
-                    if audio is not None:
-                        recorded_columns += 1
+                if state == RECORDING and stop_reason is None:
+                    if recorder.full:
+                        stop_reason = "card full"
                     else:
-                        audio = samples
-                        if WRITE_WHILE_RECORDING:
+                        audio = recorder.next_column()
+                        if audio is not None:
+                            recorded_columns += 1
+                        else:
+                            audio = samples
                             buffer_drops += 1  # the card fell behind
-                        elif stop_reason is None:
-                            stop_reason = "RAM full"
                 tap.readinto(audio)
                 _audiograph.column(audio, row, config, peaks)
-                bitmaptools.arrayblit(wave, row, 0, column, height, column + 1)
+                bitmaptools.arrayblit(wave, row, column, 0, column + 1, height)
                 for ch in range(channels):
                     if peaks[ch] > frame_peaks[ch]:
                         frame_peaks[ch] = peaks[ch]
@@ -965,7 +1013,7 @@ def main():
                         erase_from = 0
                         label_page(ruler_labels, page)
                 if not WIPE_PAGE:
-                    bitmaptools.arrayblit(wave, cursor, 0, column, height, column + 1)
+                    bitmaptools.fill_region(wave, column, 0, column + 1, height, CURSOR)
                     if column % COLUMNS_PER_SECOND == 0:
                         # The cursor reached a second's tick: label it with this page's time.
                         label_second(ruler_labels, page, column // COLUMNS_PER_SECOND)
@@ -998,9 +1046,12 @@ def main():
             if lost and state == RECORDING:
                 dropout_count += 1
                 toolbar.set_dropouts(dropout_count)  # shown only with DEBUG_UI
-            for ch in range(channels):
-                meter.update(ch, frame_peaks[ch], now)
-                frame_peaks[ch] = 0
+            meter_due -= 1
+            if meter_due <= 0:
+                meter_due = METER_FRAMES
+                for ch in range(channels):
+                    meter.update(ch, frame_peaks[ch], now)
+                    frame_peaks[ch] = 0
 
             if tapped and sync_button is not None and sync_button.hit(touch.x, touch.y):
                 # The Sync SD button. It does nothing while recording or saving.
@@ -1031,17 +1082,23 @@ def main():
             if tapped:
                 tapped = False
                 if state == STOPPED and recorder is not None:
-                    recorder.start()
-                    state = RECORDING
-                    config[4] = 0
-                    recorded_columns = 0
-                    shown_seconds = -1
-                    dropout_count = 0
-                    buffer_drops = 0
-                    toolbar.set_dropouts(0)
-                    toolbar.show(
-                        RECORD_COLOUR, "Recording", "Tap to stop", recorder.name
-                    )
+                    try:
+                        recorder.start()
+                    except OSError as error:
+                        toolbar.show(
+                            STOPPED_COLOUR, "Stopped", "Can't open file", str(error)
+                        )
+                    else:
+                        state = RECORDING
+                        config[4] = 0
+                        recorded_columns = 0
+                        shown_seconds = -1
+                        dropout_count = 0
+                        buffer_drops = 0
+                        toolbar.set_dropouts(0)
+                        toolbar.show(
+                            RECORD_COLOUR, "Recording", "Tap to stop", recorder.name
+                        )
                 elif state == RECORDING and stop_reason is None:
                     stop_reason = "stopped"
 
@@ -1064,26 +1121,27 @@ def main():
                     if seconds != shown_seconds:
                         shown_seconds = seconds
                         toolbar.set_clock(seconds)
-                        if not WRITE_WHILE_RECORDING:
-                            set_text(
-                                toolbar.info,
-                                "%s  %s left"
-                                % (recorder.name, minutes(recorder.seconds - seconds)),
-                            )
-                    if WRITE_WHILE_RECORDING and recorder.pending >= STREAM_CHUNK:
+                        set_text(
+                            toolbar.info,
+                            "%s  %s left"
+                            % (recorder.name, minutes(recorder.seconds_left)),
+                        )
+                    if recorder.pending >= WRITE_CHUNK:
                         try:
-                            recorder.write(STREAM_CHUNK)
+                            recorder.write(WRITE_CHUNK)
                         except OSError as error:
-                            recorder.abandon()
+                            seconds = recorder.abandon()
+                            saved.append(recorder.path)
                             state = STOPPED
                             config[4] = 1
+                            print("Write failed: %s, kept %.1f s" % (error, seconds))
                             toolbar.show(
                                 STOPPED_COLOUR, "Stopped", "Write failed", str(error)
                             )
             elif state == SAVING:
                 try:
                     for _ in range(SAVE_WRITES_PER_FRAME):
-                        recorder.write(SAVE_CHUNK)
+                        recorder.write(WRITE_CHUNK)
                     if recorder.pending:
                         set_text(
                             toolbar.info,
@@ -1106,15 +1164,19 @@ def main():
                         # Collect now rather than during the next recording.
                         gc.collect()
                 except OSError as error:
-                    recorder.abandon()
+                    seconds = recorder.abandon()
+                    saved.append(recorder.path)
                     state = STOPPED
+                    print("Save failed: %s, kept %.1f s" % (error, seconds))
                     toolbar.show(STOPPED_COLOUR, "Stopped", "Save failed", str(error))
 
-            # Extend the blank gap ahead of the cursor. Up to the page's right edge it
-            # joins the new columns' refresh; past the edge it's at the left of the
-            # next page, so it gets a refresh of its own rather than one spanning the
-            # whole page.
-            wrapped_start = wrapped_end = 0
+            display.refresh(target_frames_per_second=None)
+
+            # Extend the blank gap ahead of the cursor, in refreshes of their own:
+            # a refresh redraws every column between the ones that changed, so one
+            # with both the new columns and the gap's would take several times as
+            # long, and the microphone's audio isn't moved along meanwhile. Past
+            # the page's right edge the gap is at the left of the next page.
             if not WIPE_PAGE:
                 blanked = max(blanked, total_columns + 1)  # never blank drawn columns
                 target = total_columns + 1 + BLANK_AHEAD_COLUMNS
@@ -1122,35 +1184,30 @@ def main():
                 if blanked < min(target, page_end):
                     blank_columns(
                         wave,
-                        blank_slice,
-                        height,
+                        blank_spans,
                         blanked - page_end + PAGE_COLUMNS,
                         min(target, page_end) - page_end + PAGE_COLUMNS,
                     )
                     blanked = min(target, page_end)
+                    display.refresh(target_frames_per_second=None)
                 if blanked < target:
-                    wrapped_start = blanked - page_end
-                    wrapped_end = target - page_end
+                    blank_columns(
+                        wave, blank_spans, blanked - page_end, target - page_end
+                    )
                     blanked = target
-            display.refresh(target_frames_per_second=None)
-            if wrapped_end > wrapped_start:
-                blank_columns(wave, blank_slice, height, wrapped_start, wrapped_end)
-                display.refresh(target_frames_per_second=None)
+                    display.refresh(target_frames_per_second=None)
 
             # Wipe a slice of the old page ahead of the new waveform, in a refresh
             # of its own so that its area doesn't join the new columns'.
             start = max(erase_from, column + 1)
             if start < PAGE_COLUMNS:
                 end = min(PAGE_COLUMNS, start + ERASE_COLUMNS)
-                blank_columns(wave, blank_slice, height, start, end)
+                blank_columns(wave, blank_spans, start, end)
                 erase_from = end
                 display.refresh(target_frames_per_second=None)
     except KeyboardInterrupt:
         if state != STOPPED:
             # Save what was recorded before stopping.
-            recorder.write(SAVE_CHUNK)
-            while recorder.pending:
-                recorder.write(SAVE_CHUNK)
             seconds = recorder.finish()
             saved.append(recorder.path)
             print("%s, %d dropouts" % (stop_message(seconds), dropout_count))
