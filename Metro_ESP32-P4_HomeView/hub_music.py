@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Pedro Ruiz for Adafruit Industries
 #
 # SPDX-License-Identifier: MIT
+# pylint: disable=attribute-defined-outside-init,too-many-branches,too-many-locals,too-many-statements
 """The music player for the Home Hub: MP3s from the microSD card through the I2S
 amp, with a 10-band EQ and a meter. The audio chain, the EQ planning and the
 MP3 header reader are from Liz's Winamp code (reference/winamp/code.py):
@@ -559,7 +560,8 @@ class MusicPage(Tile):
         self.count_label = text("", SMALL, GREY, (1.0, 0), (left_w - 24, 24))
         self.append(self.count_label)
         self.rows = (height - self.LIST_TOP - 12) // self.ROW_H
-        self.row_mark = RoundRect(12, self.LIST_TOP, left_w - 24, self.ROW_H - 4, 16, fill=ROW_HIGHLIGHT)
+        self.row_mark = RoundRect(12, self.LIST_TOP, left_w - 24, self.ROW_H - 4, 16,
+                                  fill=ROW_HIGHLIGHT)
         self.row_mark.hidden = True
         self.append(self.row_mark)
         self.row_titles, self.row_times = [], []
@@ -598,7 +600,8 @@ class MusicPage(Tile):
         x = 24
         for action, caption, w in (("prev", "|<", 100), ("toggle", ">", 150), ("next", ">|", 100)):
             box = RoundRect(x, self.button_y, w, self.button_h, 28, fill=BUTTON)
-            label = text(caption, MEDIUM, WHITE, (0.5, 0.5), (x + w // 2, self.button_y + self.button_h // 2))
+            label = text(caption, MEDIUM, WHITE, (0.5, 0.5),
+                         (x + w // 2, self.button_y + self.button_h // 2))
             self.now.append(box)
             self.now.append(label)
             self.buttons.append((action, x, w, label))
@@ -606,14 +609,16 @@ class MusicPage(Tile):
         eq_w = 120
         eq_x = right_w - 24 - eq_w
         self.now.append(RoundRect(eq_x, self.button_y, eq_w, self.button_h, 28, fill=BUTTON))
-        self.now.append(text("EQ", MEDIUM, WHITE, (0.5, 0.5), (eq_x + eq_w // 2, self.button_y + self.button_h // 2)))
+        self.now.append(text("EQ", MEDIUM, WHITE, (0.5, 0.5),
+                             (eq_x + eq_w // 2, self.button_y + self.button_h // 2)))
         self.buttons.append(("eq", eq_x, eq_w, None))
         self.play_label = self.buttons[1][3]
         # Volume
         self.vol_y = now_h - 26
         self.now.append(text("Vol", SMALL, GREY, (0, 0.5), (24, self.vol_y)))
         self.vol_left, self.vol_right = 90, right_w - 34
-        self.now.append(RoundRect(self.vol_left - 8, self.vol_y - 6, self.vol_right - self.vol_left + 16, 12, 6, fill=TRACK))
+        self.now.append(RoundRect(self.vol_left - 8, self.vol_y - 6,
+                                  self.vol_right - self.vol_left + 16, 12, 6, fill=TRACK))
         self.vol_color = displayio.Palette(1)
         self.vol_color[0] = GREEN
         self.vol_fill = vectorio.Rectangle(pixel_shader=self.vol_color, width=1, height=12,
@@ -786,7 +791,7 @@ class MusicPage(Tile):
                     elif action == "toggle":
                         p.toggle()
                     elif action == "eq" and self.on_eq:
-                        self.on_eq()
+                        self.on_eq()  # pylint: disable=not-callable
                     self.refresh()
                     return
         mx, my = x - self.meter_box.x, y - self.meter_box.y
@@ -804,7 +809,7 @@ class EqSheet(displayio.Group):
 
     TOP, BOTTOM = 190, 560   # travel of the knobs
 
-    def __init__(self, player, width, height, make_frame):
+    def __init__(self, player, width, height, make_frame):  # pylint: disable=unused-argument
         super().__init__()
         self.player = player
         frame, self.hint = make_frame("Equalizer")
@@ -815,7 +820,8 @@ class EqSheet(displayio.Group):
         self.width = width
         self.buttons = []   # (action, x, w)
         x = width - 30
-        for action, caption, w in (("preset", "Preset >", 170), ("flat", "Flat", 110), ("on", "On", 110)):
+        for action, caption, w in (("preset", "Preset >", 170), ("flat", "Flat", 110),
+                                   ("on", "On", 110)):
             x -= w
             box = RoundRect(x, 44, w, 56, 28, fill=BUTTON)
             self.append(box)
@@ -831,10 +837,13 @@ class EqSheet(displayio.Group):
         self.fill_color[0] = BLUE
         for i in range(10):
             cx = 30 + self.pitch * i + self.pitch // 2
-            self.append(RoundRect(cx - 8, self.TOP - 8, 16, self.BOTTOM - self.TOP + 16, 8, fill=TRACK))
-            self.append(vectorio.Rectangle(pixel_shader=self.fill_color, width=self.pitch - 40, height=2,
-                                           x=cx - (self.pitch - 40) // 2, y=(self.TOP + self.BOTTOM) // 2))
-            fill = vectorio.Rectangle(pixel_shader=self.fill_color, width=16, height=1, x=cx - 8, y=self.TOP)
+            self.append(RoundRect(cx - 8, self.TOP - 8, 16, self.BOTTOM - self.TOP + 16, 8,
+                                  fill=TRACK))
+            self.append(vectorio.Rectangle(pixel_shader=self.fill_color, width=self.pitch - 40,
+                                           height=2, x=cx - (self.pitch - 40) // 2,
+                                           y=(self.TOP + self.BOTTOM) // 2))
+            fill = vectorio.Rectangle(pixel_shader=self.fill_color, width=16, height=1,
+                                      x=cx - 8, y=self.TOP)
             self.append(fill)
             self.fills.append(fill)
             knob = circle(22, cx, self.BOTTOM, WHITE)

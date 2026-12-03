@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Mikey Sklar for Adafruit Industries
 #
 # SPDX-License-Identifier: MIT
+# pylint: disable=too-many-branches
 """A wired Xbox 360-style (XInput) gamepad on the Metro ESP32-P4's USB host port,
 for the Home Hub. It works alongside hub_keyboard.py: poll() returns key names.
 The pad's own buttons (d-pad, A, B, triggers) get their own names, "PAD_...", so

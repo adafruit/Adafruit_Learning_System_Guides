@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Pedro Ruiz for Adafruit Industries
 #
 # SPDX-License-Identifier: MIT
+# pylint: disable=global-statement
 """The microSD card for the Home Hub (from the Metro ESP32-P4 demo's demo_system.py):
 
 mount_sd     mount the card at /sd (once; music and the slideshow share it)

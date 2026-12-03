@@ -3,6 +3,7 @@
 # SPDX-FileCopyrightText: 2026 Mikey Sklar for Adafruit Industries
 #
 # SPDX-License-Identifier: MIT
+# pylint: disable=global-statement,redefined-outer-name,too-many-branches,too-many-locals,too-many-statements,too-many-lines
 
 """
 Home dashboard code for the Metro ESP32-P4: Liz's config-driven dashboard, plus
@@ -18,7 +19,7 @@ import board
 import displayio
 import framebufferio
 import mipidsi
-import gc
+import gc  # pylint: disable=wrong-import-order
 import rtc
 import supervisor
 import vectorio
@@ -38,7 +39,7 @@ from adafruit_display_shapes.multisparkline import MultiSparkline
 from adafruit_displayio_layout.widgets.switch_round import SwitchRound
 from adafruit_displayio_layout.layouts.grid_layout import GridLayout
 from adafruit_displayio_layout.layouts.page_layout import PageLayout
-from adafruit_displayio_layout.layouts.grid_layout import GridLayout as SheetGrid
+from adafruit_displayio_layout.layouts.grid_layout import GridLayout as SheetGrid  # pylint: disable=reimported
 from tiles import (WHITE, GREY, GREEN, YELLOW, RED, BLUE, TILE_COLOR, SMALL, MEDIUM, LARGE,
                    text, circle, mix, format_time, Gauge, TempTile, LightTile,
                    PhotoTile, WeatherTile, ForecastTile, ConditionTile, HistoryTile,
@@ -302,7 +303,7 @@ tab_bar = TabBar()
 last_room = ROOM_TABS[0] if ROOM_TABS else None   # where a tap on Rooms goes
 
 # ---------- Metro extras: microSD, NeoPixel ring, I2S amp, USB keyboard + microphone ----------
-import hub_sd
+import hub_sd  # pylint: disable=wrong-import-position
 hub_sd.SD_FREQUENCY = config.get("sd_frequency", 25_000_000)   # lower it if the card drops out
 sd_error = mount_sd()
 SLIDE_FOLDERS = tuple(SLIDES.get("folders", ("/sd/slideshow",)))
@@ -567,10 +568,10 @@ def set_focus(tile):
     x, y, w, h = tile_box(tile)
     x, y, w, h = x - FOCUS_GAP - FOCUS_LINE, y - FOCUS_GAP - FOCUS_LINE, \
         w + 2 * (FOCUS_GAP + FOCUS_LINE), h + 2 * (FOCUS_GAP + FOCUS_LINE)
-    for bar, (bx, by, bw, bh) in zip(focus_frame, (
+    for edge, (bx, by, bw, bh) in zip(focus_frame, (
             (x, y, w, FOCUS_LINE), (x, y + h - FOCUS_LINE, w, FOCUS_LINE),
             (x, y, FOCUS_LINE, h), (x + w - FOCUS_LINE, y, FOCUS_LINE, h))):
-        bar.x, bar.y, bar.width, bar.height = bx, by, bw, bh
+        edge.x, edge.y, edge.width, edge.height = bx, by, bw, bh
     focus_frame.hidden = False
 
 
@@ -641,7 +642,7 @@ def light_send_tick(force=False):
         return
     now = time.monotonic()
     if force or now >= light_quiet_at or now >= last_light_send + LIGHT_SEND_EVERY:
-        publish(*pending_light)
+        publish(*pending_light)  # pylint: disable=not-an-iterable
         pending_light, last_light_send = None, now
 
 
@@ -911,7 +912,8 @@ class ChartSheet(displayio.Group):
         self.pager = text("", SMALL, GREY, (0, 0), (MARGIN, 112))
         self.note = text("", SMALL, GREY, (0.5, 0.5), (W // 2, H // 2))
         self.hint.text = "swipe for the next gauge  -  pull down to close"
-        self.graph = GraphTile("", legend=(), x_labels=((0, "24h ago"), (0.5, "12h ago"), (1, "Now")),
+        self.graph = GraphTile("", legend=(),
+                               x_labels=((0, "24h ago"), (0.5, "12h ago"), (1, "Now")),
                                series=((YELLOW, "{:.1f}"),))
         self.graph.SHOW_NAME = False
         self.graph.resize(W - 2 * MARGIN, H - 170)
@@ -948,7 +950,8 @@ class ChartSheet(displayio.Group):
             values = chart_values(tile.feed_key)
             self.graph.set_series(0, values)
             self.note.text = ("No data yet" if not values else
-                              f"Collecting history: {len(values)} points so far" if len(values) < 4 else "")
+                              f"Collecting history: {len(values)} points so far"
+                              if len(values) < 4 else "")
         except Exception as e:  # pylint: disable=broad-except
             self.note.text = "Couldn't load history"
             print("History failed:", e)
@@ -982,7 +985,8 @@ class MoonCalendar(displayio.Group):
             box = RoundRect(x + 4, y + 4, self.cw - 8, self.ch - 8, 12, fill=TILE_COLOR)
             number = text("", SMALL, WHITE, (0, 0), (x + 16, y + 12))
             bitmap = displayio.Bitmap(d, d, 3)
-            disc = displayio.TileGrid(bitmap, pixel_shader=palette, x=x + self.cw - d - 14, y=y + 10)
+            disc = displayio.TileGrid(bitmap, pixel_shader=palette,
+                                      x=x + self.cw - d - 14, y=y + 10)
             label = text("", SMALL, YELLOW, (0, 1.0), (x + 16, y + self.ch - 14))
             for item in (box, number, disc, label):
                 self.append(item)
@@ -1105,8 +1109,9 @@ class OverviewSheet(displayio.Group):
             value = fmt.format(latest[i]) if latest[i] is not None else "--"
             self.legend.append(text(f"{label}  {value}", SMALL, color, (0, 0), (x, y)))
             rng = ranges[i]
-            self.legend.append(text(f"{fmt.format(rng[0])} to {fmt.format(rng[1])}" if rng else "no data",
-                                    SMALL, GREY, (0, 0), (x, y + 32)))
+            self.legend.append(text(
+                f"{fmt.format(rng[0])} to {fmt.format(rng[1])}" if rng else "no data",
+                SMALL, GREY, (0, 0), (x, y + 32)))
         rows_of_legend = (len(series) + cols - 1) // cols
         plot_y = 150 + rows_of_legend * 70 + 10
         plot_h = H - plot_y - 60
@@ -1248,12 +1253,15 @@ class SystemSheet(displayio.Group):
                 self.gauges.append(tile)
             else:
                 lines = spec["series"]
-                tile = GraphTile(spec["title"], legend=[(l["label"], parse_color(l["color"])) for l in lines],
+                tile = GraphTile(spec["title"],
+                                 legend=[(l["label"], parse_color(l["color"])) for l in lines],
                                  x_labels=((0, "earlier"), (1, "now")),
-                                 series=[(parse_color(l["color"]), l.get("format", "{:.0f}")) for l in lines])
+                                 series=[(parse_color(l["color"]), l.get("format", "{:.0f}"))
+                                         for l in lines])
                 tile.readings = [l["reading"] for l in lines]
                 self.graphs.append(tile)
-            grid.add_content(tile, grid_position=tuple(spec["at"]), cell_size=tuple(spec.get("size", (1, 1))))
+            grid.add_content(tile, grid_position=tuple(spec["at"]),
+                             cell_size=tuple(spec.get("size", (1, 1))))
         self.append(grid)
         if bme is None:
             self.append(text("No BME680 found on the STEMMA QT port", MEDIUM, GREY, (0.5, 0.5),
@@ -1358,11 +1366,13 @@ class SettingsSheet(displayio.Group):
         y = 150
         self.switch_night = self.add_switch(0, y, "Dim at night",
                                             f"{BACKLIGHT.get('night', 1)} of 31 from "
-                                            f"{BACKLIGHT.get('night_start', 22)}:00 to {BACKLIGHT.get('night_end', 7)}:00",
+                                            f"{BACKLIGHT.get('night_start', 22)}:00 to "
+                                            f"{BACKLIGHT.get('night_end', 7)}:00",
                                             BACKLIGHT.get("night_enabled", True), "night_enabled")
         y += self.ROW_H
         self.switch_sleep = self.add_switch(0, y, "Screen off at night",
-                                            f"after {BACKLIGHT.get('sleep_after_minutes', 20)} minutes, any touch wakes it",
+                                            f"after {BACKLIGHT.get('sleep_after_minutes', 20)} "
+                                            "minutes, any touch wakes it",
                                             bool(BACKLIGHT.get("sleep_after_minutes", 20)), "sleep")
         y += self.ROW_H
         self.add_row(0, y, "Brightness now", "", "brightness")
@@ -1417,7 +1427,8 @@ class SettingsSheet(displayio.Group):
                              fill_color_off=WHITE, fill_color_on=WHITE,
                              outline_color_off=WHITE, outline_color_on=WHITE,
                              background_color_off=0x3A3A3C, background_color_on=GREEN,
-                             background_outline_color_off=0x3A3A3C, background_outline_color_on=GREEN)
+                             background_outline_color_off=0x3A3A3C,
+                             background_outline_color_on=GREEN)
         switch.value = value
         self.append(switch)
         self.rows.append((y, "switch", key, switch, column))
@@ -1451,7 +1462,8 @@ class SettingsSheet(displayio.Group):
         if microphone.name:
             extras.append("mic: " + microphone.name[:20])
         self.status[0].text = net + ("  -  " + "  -  ".join(extras) if extras else "")
-        self.status[1].text = ("Adafruit IO: connected" if io.is_connected else "Adafruit IO: offline") + \
+        self.status[1].text = ("Adafruit IO: connected" if io.is_connected
+                               else "Adafruit IO: offline") + \
             f"  -  {len(listeners)} feeds" + ("  -  BME680 ok" if bme else "  -  no BME680")
         self.status[2].text = (f"Build {BUILD}  -  up {int(time.monotonic() // 3600)} h "
                                f"{int(time.monotonic() // 60 % 60)} min  -  "
@@ -1543,7 +1555,8 @@ class BackgroundSheet(displayio.Group):
               for i in range(count)]
         for row, end in enumerate(("top", "bottom")):
             y = 230 + row * 150
-            self.append(text(f"{end[0].upper()}{end[1:]} color", MEDIUM, WHITE, (0, 0), (MARGIN, y - 90)))
+            self.append(text(f"{end[0].upper()}{end[1:]} color", MEDIUM, WHITE, (0, 0),
+                             (MARGIN, y - 90)))
             selector = circle(self.RADIUS + 6, xs[0], y, WHITE)
             self.append(selector)
             self.selectors[end] = selector
@@ -1564,7 +1577,7 @@ class BackgroundSheet(displayio.Group):
 
     def show_colors(self):
         for end, color in (("top", background.start), ("bottom", background.end)):
-            y, xs = self.rows[end]
+            _y, xs = self.rows[end]
             selector = self.selectors[end]
             if color in BACKGROUND_SWATCHES:
                 selector.hidden = False
@@ -1638,10 +1651,12 @@ class RingSheet(displayio.Group):
             self.append(text(source["label"], SMALL, WHITE, (0, 0.5),
                              (self.source_x + 24, y + 28)))
             self.source_boxes.append(box)
-        self.gauge_value = text("", SMALL, GREY, (0, 0), (self.source_x, 196 + len(GAUGE_SOURCES) * 68 + 10))
+        self.gauge_value = text("", SMALL, GREY, (0, 0),
+                                (self.source_x, 196 + len(GAUGE_SOURCES) * 68 + 10))
         self.append(self.gauge_value)
         if not ring.present:
-            self.append(text("No NeoPixel ring found on D13", MEDIUM, GREY, (0.5, 0.5), (W // 2, H - 80)))
+            self.append(text("No NeoPixel ring found on D13", MEDIUM, GREY,
+                             (0.5, 0.5), (W // 2, H - 80)))
         self.refresh()
 
     def refresh(self):
@@ -1650,7 +1665,8 @@ class RingSheet(displayio.Group):
         value = gauge_reading()
         source = GAUGE_SOURCES[gauge_source]
         self.gauge_value.text = ("no reading yet" if value is None else
-                                 f"{value:.0f} {source.get('units', '')}  -  {round(ring.gauge[0] * 100)}% lit")
+                                 f"{value:.0f} {source.get('units', '')}  -  "
+                                 f"{round(ring.gauge[0] * 100)}% lit")
         self.panel.show()
 
     def in_panel(self, point):
@@ -1899,7 +1915,7 @@ class CommandBar(displayio.Group):
         self.show(f"'{line[:20]}': try teal, #FF8800, comet, sparkle, chase, twin, meter or =maths")
         return False
 
-    def tap(self, point):  # pylint: disable=unused-argument
+    def tap(self, point):  # pylint: disable=unused-argument,no-self-use
         dismiss()
 
 
@@ -2279,7 +2295,8 @@ while True:
         points = None
     if points and asleep:            # wake on touch; that touch does nothing else
         asleep = False
-        set_backlight(BACKLIGHT.get("night", 1) if is_night(time.localtime()) else BACKLIGHT.get("day", 8))
+        set_backlight(BACKLIGHT.get("night", 1) if is_night(time.localtime())
+                      else BACKLIGHT.get("day", 8))
         last_touch = time.monotonic()
         while ts.touch:              # wait for the finger to lift
             time.sleep(0.02)
@@ -2330,7 +2347,8 @@ while True:
             if not wifi.radio.connected:
                 ssid = os.getenv("CIRCUITPY_WIFI_SSID")
                 if not ssid:
-                    raise OSError("No CIRCUITPY_WIFI_SSID in settings.toml (is the file at the root of CIRCUITPY?)")
+                    raise OSError("No CIRCUITPY_WIFI_SSID in settings.toml "
+                                  "(is the file at the root of CIRCUITPY?)")
                 print("Connecting to Wi-Fi...")
                 wifi.radio.connect(ssid, os.getenv("CIRCUITPY_WIFI_PASSWORD"))
             run_schedule()  # clock, then weather, when each is due

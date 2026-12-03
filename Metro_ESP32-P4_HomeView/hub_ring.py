@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Pedro Ruiz for Adafruit Industries
 #
 # SPDX-License-Identifier: MIT
+# pylint: disable=too-many-branches,too-many-locals
 """The NeoPixel ring for the Home Hub (from the Metro ESP32-P4 demo's demo_tiles.py).
 
 Ring        the 12-pixel ring on D13 (and the Metro's own NeoPixel): animations,
@@ -334,5 +335,5 @@ class RingPanel(displayio.Group):
         print("NeoPixels:", self.ring.name())
         self.show()
         if self.on_change:
-            self.on_change()
+            self.on_change()  # pylint: disable=not-callable
         return True

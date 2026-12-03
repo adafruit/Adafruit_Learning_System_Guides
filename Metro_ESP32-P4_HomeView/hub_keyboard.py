@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Pedro Ruiz for Adafruit Industries
 #
 # SPDX-License-Identifier: MIT
+# pylint: disable=too-many-branches,too-many-statements
 """A USB keyboard on the Metro ESP32-P4's USB host (USB-A) port, for the Home Hub.
 From the Metro ESP32-P4 demo's demo_tiles.py, plus Ctrl detection."""
 
@@ -161,7 +162,8 @@ class Keyboard:
                     self.caps = not self.caps
                 key = self.translate(code)
                 if key is None:
-                    print(f"Keyboard: unknown key code 0x{code:02X}, modifiers 0x{self.report[0]:02X}")
+                    print(f"Keyboard: unknown key code 0x{code:02X}, "
+                          f"modifiers 0x{self.report[0]:02X}")
                 if key == " " and self.ctrl:
                     key = "CTRL+SPACE"
                 elif key == "TAB" and self.shift:

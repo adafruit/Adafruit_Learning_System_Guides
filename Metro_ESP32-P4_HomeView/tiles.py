@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Mikey Sklar for Adafruit Industries
 #
 # SPDX-License-Identifier: MIT
+# pylint: disable=attribute-defined-outside-init
 
 """
 Tiles for the home dashboard: each tile is one rounded rectangle on a page

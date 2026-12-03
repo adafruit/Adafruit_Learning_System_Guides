@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Pedro Ruiz for Adafruit Industries
 #
 # SPDX-License-Identifier: MIT
+# pylint: disable=too-many-return-statements
 """Sound for the Home Hub (from the Metro ESP32-P4 demo's demo_sound.py):
 
 Microphone  a USB microphone on the Metro's USB host port, read as a level and
@@ -199,10 +200,10 @@ class MeterView(displayio.Group):
             at = i * spans / (self.count - 1)
             first = min(int(at), spans - 1)
             palette[0] = mix(self.BAR_COLORS[first], self.BAR_COLORS[first + 1], at - first)
-            bar = vectorio.Rectangle(pixel_shader=palette, width=self.bar_w, height=4,
-                                     x=i * pitch + 3, y=self.bottom - 4)
-            self.append(bar)
-            self.bars.append(bar)
+            edge = vectorio.Rectangle(pixel_shader=palette, width=self.bar_w, height=4,
+                                      x=i * pitch + 3, y=self.bottom - 4)
+            self.append(edge)
+            self.bars.append(edge)
         # Level bar: green, then yellow, then red as it gets louder
         self.level_w = width
         self.append(RoundRect(0, height - 20, self.level_w, 20, 10, fill=TRACK))
@@ -217,12 +218,12 @@ class MeterView(displayio.Group):
 
     def show(self, level, bands):
         """Draw a reading. level and each band: 0 to 1."""
-        for i, bar in enumerate(self.bars):
+        for i, edge in enumerate(self.bars):
             step = round(bands[i] * self.STEPS)
             if step != self.shown[i]:
                 self.shown[i] = step
-                bar.height = max(4, step * self.bar_h // self.STEPS)
-                bar.y = self.bottom - bar.height
+                edge.height = max(4, step * self.bar_h // self.STEPS)
+                edge.y = self.bottom - edge.height
         step = round(level * 40)
         if step != self.level_shown:
             self.level_shown = step
