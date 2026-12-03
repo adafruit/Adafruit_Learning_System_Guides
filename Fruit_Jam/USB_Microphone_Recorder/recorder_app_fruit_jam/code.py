@@ -52,7 +52,8 @@ import vectorio
 from audiofilewriter import AudioFileWriter
 
 # _audiograph.armv7emsp.mpy: `import` loads it on the Fruit Jam. Its source
-# and build script are in Adafruit_Metro_ESP32-P4/USB_Microphone_Recorder/turbo_source_files/recorder_app.
+# and build script are in
+# Adafruit_Metro_ESP32-P4/USB_Microphone_Recorder/turbo_source_files/recorder_app.
 import _audiograph
 
 # pylint: disable=too-many-lines, too-many-locals, too-many-branches, too-many-statements
@@ -455,6 +456,13 @@ def wav_header(rate, channels, data_bytes):
     )
 
 
+def free_bytes():
+    """How many bytes of audio a recording can have: the card's free space, at most 4 GB."""
+    stats = os.statvfs(SD_MOUNT)
+    free = stats[0] * stats[4] - CARD_RESERVE  # block size * free blocks
+    return max(0, min(free, MAX_WAV_BYTES - 44))
+
+
 class Recorder:
     """Writes a recording to a WAV file on the SD card as it records.
 
@@ -499,22 +507,16 @@ class Recorder:
         self.path = "%s/rec_%04d.wav" % (RECORD_DIRECTORY, self.number)
         self.name = self.path[len(RECORD_DIRECTORY) + 1 :]
 
-    def free_bytes(self):
-        """How many bytes of audio a recording can have: the card's free space, at most 4 GB."""
-        stats = os.statvfs(SD_MOUNT)
-        free = stats[0] * stats[4] - CARD_RESERVE  # block size * free blocks
-        return max(0, min(free, MAX_WAV_BYTES - 44))
-
     @property
     def seconds(self):
         """How long a recording can be."""
-        return self.free_bytes() // self.bytes_per_second
+        return free_bytes() // self.bytes_per_second
 
     def start(self):
         """Open the next file and start writing a recording to it."""
         # The card may have been to a computer since the last recording.
         self.find_next()
-        self.limit = self.free_bytes() // self.column_bytes * self.column_bytes
+        self.limit = free_bytes() // self.column_bytes * self.column_bytes
         self.file = open(self.path, "wb")
         self.file.write(wav_header(self.rate, self.channels, 0))
         self.write_at = 0
