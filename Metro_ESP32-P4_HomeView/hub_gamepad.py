@@ -57,21 +57,29 @@ class Gamepad:
         self.failed = {}       # (vendor, product) -> when to try that device again
 
     @staticmethod
-    def _xinput_endpoint(device):
-        """The interrupt IN endpoint of the device's XInput interface, or None."""
+    def _xinput_endpoints(device):
+        """The interrupt IN and OUT endpoints of the device's XInput interface. The IN
+        endpoint is None if the device has no XInput interface; the OUT endpoint is None
+        if the interface has none."""
         config = bytearray(255)
         count = device.ctrl_transfer(0x80, 6, 0x0200, 0, config)
         i, in_xinput = 0, False
+        endpoint_in = endpoint_out = None
         while i + 1 < count and config[i]:
             length, kind = config[i], config[i + 1]
             if kind == 4:  # interface
+                if endpoint_in is not None:
+                    break  # only the first XInput interface
                 in_xinput = tuple(config[i + 5:i + 8]) == (0xFF, 0x5D, 0x01)
             elif kind == 5 and in_xinput:  # endpoint
                 address, attributes = config[i + 2], config[i + 3]
-                if address & 0x80 and attributes & 0x03 == 3:
-                    return address
+                if attributes & 0x03 == 3:
+                    if address & 0x80:
+                        endpoint_in = endpoint_in or address
+                    else:
+                        endpoint_out = endpoint_out or address
             i += length
-        return None
+        return endpoint_in, endpoint_out
 
     def connect(self):
         """Look for an XInput gamepad on the host port. True if one was found."""
@@ -81,14 +89,18 @@ class Gamepad:
                 continue
             step = "descriptors"
             try:
-                endpoint = self._xinput_endpoint(device)
+                endpoint, endpoint_out = self._xinput_endpoints(device)
                 if endpoint is None:
                     continue
                 step = "set_configuration"
                 device.set_configuration()
-                step = "LED"
-                # Player 1 light. Some pads send all-zero reports until they get one.
-                device.write(0x01, bytes((0x01, 0x03, 0x06)), timeout=200)
+                # Player 1 light. Some pads send all-zero reports until they get one,
+                # others do not take it, so a failure here is not fatal.
+                if endpoint_out is not None:
+                    try:
+                        device.write(endpoint_out, bytes((0x01, 0x03, 0x06)), timeout=200)
+                    except usb.core.USBError as e:
+                        print(f"Gamepad: LED on endpoint 0x{endpoint_out:02x} failed: {e!r}")
                 try:
                     self.name = (device.product or "Gamepad").replace("\x00", "").strip()
                 except usb.core.USBError:
