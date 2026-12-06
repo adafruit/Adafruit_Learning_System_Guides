@@ -54,6 +54,21 @@ class Keyboard:
         self.error_total = 0
         self.failed = {}       # (vendor, product) -> when to try that device again
 
+    @staticmethod
+    def _has_xinput(device):
+        """True if the device also has an XInput gamepad interface (class 0xFF,
+        subclass 0x5D, protocol 0x01). Some wireless gamepad receivers, such as the
+        8BitDo Pro 3 receiver, add a keyboard interface next to it. Those are left to
+        the gamepad code: claiming the keyboard interface makes the receiver drop
+        the pad."""
+        config = adafruit_usb_host_descriptors.get_configuration_descriptor(device, 0)
+        i = 0
+        while i + 7 < len(config) and config[i]:
+            if config[i + 1] == 4 and tuple(config[i + 5:i + 8]) == (0xFF, 0x5D, 0x01):
+                return True
+            i += config[i]
+        return False
+
     def connect(self):
         """Look for a keyboard on the host port. True if one was found. A device
         that fails is reported once (with the step that failed) and left alone
@@ -66,7 +81,7 @@ class Keyboard:
             try:
                 interface, endpoint = (
                     adafruit_usb_host_descriptors.find_boot_keyboard_endpoint(device))
-                if endpoint is None:
+                if endpoint is None or self._has_xinput(device):
                     continue
                 # CircuitPython itself uses a USB keyboard for the REPL; take it over
                 step = "detach"
