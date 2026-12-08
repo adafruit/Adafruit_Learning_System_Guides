@@ -56,7 +56,7 @@ while True:
                     # Color Picker module: apply the chosen color to all 10 pixels
                     rainbow_on = False
                     set_all(packet.color)
-            
+
                 elif isinstance(packet, ButtonPacket) and packet.pressed:
                     # Control Pad module: act on press only, ignore release
                     if packet.button == ButtonPacket.BUTTON_1:
