@@ -1,6 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Noe Ruiz for Adafruit Industries
 #
 # SPDX-License-Identifier: MIT
+"""Circuit Playground Bluefruit Holiday Light Bulb
+Use the Bluefruit Connect app to control CPB NeoPixels"""
 import board
 import neopixel
 from adafruit_ble import BLERadio
@@ -25,32 +27,10 @@ advertisement = ProvideServicesAdvertisement(uart)
 
 rainbow_on = True
 
-
 def set_all(color):
     """Fill every NeoPixel with one color and push it to the LEDs."""
     pixels.fill(color)
     pixels.show()
-
-
-def handle_packet(packet):
-    """React to a packet from the Bluefruit Connect app."""
-    global rainbow_on
-
-    if isinstance(packet, ColorPacket):
-        # Color Picker module: apply the chosen color to all 10 pixels
-        rainbow_on = False
-        set_all(packet.color)
-
-    elif isinstance(packet, ButtonPacket) and packet.pressed:
-        # Control Pad module: act on press only, ignore release
-        if packet.button == ButtonPacket.BUTTON_1:
-            # "1" starts the rainbow animation
-            rainbow_on = True
-        elif packet.button == ButtonPacket.BUTTON_2:
-            # "2" turns everything off
-            rainbow_on = False
-            set_all((0, 0, 0))
-
 
 while True:
     # Advertise until the phone connects
@@ -72,7 +52,20 @@ while True:
                 # Malformed or partial packet, skip it
                 packet = None
             if packet is not None:
-                handle_packet(packet)
+                if isinstance(packet, ColorPacket):
+                    # Color Picker module: apply the chosen color to all 10 pixels
+                    rainbow_on = False
+                    set_all(packet.color)
+            
+                elif isinstance(packet, ButtonPacket) and packet.pressed:
+                    # Control Pad module: act on press only, ignore release
+                    if packet.button == ButtonPacket.BUTTON_1:
+                        # "1" starts the rainbow animation
+                        rainbow_on = True
+                    elif packet.button == ButtonPacket.BUTTON_2:
+                        # "2" turns everything off
+                        rainbow_on = False
+                        set_all((0, 0, 0))
 
         if rainbow_on:
             rainbow.animate()
