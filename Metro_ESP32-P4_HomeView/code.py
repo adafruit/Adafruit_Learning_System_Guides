@@ -11,6 +11,7 @@ sheets (charts, overview, moon calendar, system, settings), the Rooms sub-menu,
 the music player, the NeoPixel ring, a USB keyboard and the SD slideshow.
 """
 
+import gc
 import json
 import math
 import os
@@ -19,7 +20,6 @@ import board
 import displayio
 import framebufferio
 import mipidsi
-import gc  # pylint: disable=wrong-import-order
 import rtc
 import supervisor
 import vectorio
@@ -39,7 +39,6 @@ from adafruit_display_shapes.multisparkline import MultiSparkline
 from adafruit_displayio_layout.widgets.switch_round import SwitchRound
 from adafruit_displayio_layout.layouts.grid_layout import GridLayout
 from adafruit_displayio_layout.layouts.page_layout import PageLayout
-from adafruit_displayio_layout.layouts.grid_layout import GridLayout as SheetGrid  # pylint: disable=reimported
 from tiles import (WHITE, GREY, GREEN, YELLOW, RED, BLUE, TILE_COLOR, SMALL, MEDIUM, LARGE,
                    text, circle, mix, format_time, Gauge, TempTile, LightTile,
                    PhotoTile, WeatherTile, ForecastTile, ConditionTile, HistoryTile,
@@ -49,6 +48,7 @@ from hub_keyboard import Keyboard
 from hub_gamepad import Gamepad
 from hub_ring import Ring, RingPanel, COLOR_NAMES
 from hub_sound import Microphone
+import hub_sd
 from hub_sd import mount_sd, find_images, find_mp3s, Slideshow
 from hub_music import Player, MusicPage, EqSheet
 
@@ -303,7 +303,6 @@ tab_bar = TabBar()
 last_room = ROOM_TABS[0] if ROOM_TABS else None   # where a tap on Rooms goes
 
 # ---------- Metro extras: microSD, NeoPixel ring, I2S amp, USB keyboard + microphone ----------
-import hub_sd  # pylint: disable=wrong-import-position
 hub_sd.SD_FREQUENCY = config.get("sd_frequency", 25_000_000)   # lower it if the card drops out
 sd_error = mount_sd()
 SLIDE_FOLDERS = tuple(SLIDES.get("folders", ("/sd/slideshow",)))
@@ -1243,8 +1242,8 @@ class SystemSheet(displayio.Group):
         self.append(frame)
         self.hint = hint
         self.gauges, self.graphs = [], []
-        grid = SheetGrid(x=MARGIN - PAD, y=HEADER_H, width=W - 2 * (MARGIN - PAD),
-                         height=H - HEADER_H - (MARGIN - PAD), grid_size=(4, 2), cell_padding=PAD)
+        grid = GridLayout(x=MARGIN - PAD, y=HEADER_H, width=W - 2 * (MARGIN - PAD),
+                          height=H - HEADER_H - (MARGIN - PAD), grid_size=(4, 2), cell_padding=PAD)
         for spec in SYSTEM.get("tiles", []):
             if spec["type"] == "gauge":
                 tile = Gauge(spec["title"], spec["min"], spec["max"], spec.get("format", "{:.0f}"),
