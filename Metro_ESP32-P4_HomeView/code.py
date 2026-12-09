@@ -3,7 +3,7 @@
 # SPDX-FileCopyrightText: 2026 Mikey Sklar for Adafruit Industries
 #
 # SPDX-License-Identifier: MIT
-# pylint: disable=redefined-outer-name,too-many-branches,too-many-locals,too-many-statements,too-many-lines
+# pylint: disable=too-many-branches,too-many-locals,too-many-statements,too-many-lines
 
 """
 Home dashboard code for the Metro ESP32-P4: Liz's config-driven dashboard, plus
@@ -114,15 +114,15 @@ def config_feeds():
     """Every feed named anywhere in config.json (tiles, weather readings, graphs,
     overviews). Subscribed to at boot, whichever pages are built."""
     feeds = set()
-    for tab in config["tabs"]:
-        for spec in tab.get("tiles", []):
+    for the_tab in config["tabs"]:
+        for spec in the_tab.get("tiles", []):
             if "feed" in spec:
                 feeds.add(spec["feed"])
             for reading in spec.get("readings", []):
                 feeds.add(reading["feed"])
             for line in spec.get("series", []):
                 feeds.add(line["feed"])
-        for line in tab.get("overview", {}).get("series", []):
+        for line in the_tab.get("overview", {}).get("series", []):
             feeds.add(line["feed"])
     return feeds
 
@@ -171,7 +171,7 @@ class GradientBands(displayio.Group):
     nothing for the LVGL display engine to keep a copy of. set_colors() recolors
     the bands in place."""
 
-    def __init__(self, width, height, start, end, bands=90, x=0, y=0):
+    def __init__(self, width, height, the_start, end, bands=90, x=0, y=0):
         super().__init__(x=x, y=y)
         self.palettes = []
         band_h = -(-height // bands)
@@ -180,13 +180,13 @@ class GradientBands(displayio.Group):
             self.palettes.append(palette)
             self.append(vectorio.Rectangle(pixel_shader=palette, width=width, height=band_h,
                                            x=0, y=i * band_h))
-        self.set_colors(start, end)
+        self.set_colors(the_start, end)
 
-    def set_colors(self, start, end):
-        self.start, self.end = start, end
-        last = len(self.palettes) - 1
+    def set_colors(self, the_start, end):
+        self.start, self.end = the_start, end
+        the_last = len(self.palettes) - 1
         for i, palette in enumerate(self.palettes):
-            palette[0] = mix(start, end, i / last)
+            palette[0] = mix(the_start, end, i / the_last)
 
 
 # Settings changed on the hub (the background colors) are kept on the microSD
@@ -212,8 +212,8 @@ def save_prefs():
         return
     prefs_dirty = False
     try:
-        with open(PREFS_FILE, "w") as prefs_file:
-            json.dump(prefs, prefs_file)
+        with open(PREFS_FILE, "w") as the_prefs_file:
+            json.dump(prefs, the_prefs_file)
     except OSError as e:
         print("Couldn't save settings to the card:", e)
 
@@ -251,10 +251,11 @@ class TabBar(displayio.Group):
         self.entries = []
         self.bgs = {}
         for expanded in (False, True):   # one background per width the bar can have
-            count = len(bar_entries(expanded))
-            if count not in self.bgs:
-                self.bgs[count] = RoundRect(0, 0, TAB_W * count, TAB_H, TAB_H // 2, fill=TAB_BG)
-                self.append(self.bgs[count])
+            the_count = len(bar_entries(expanded))
+            if the_count not in self.bgs:
+                self.bgs[the_count] = RoundRect(0, 0, TAB_W * the_count, TAB_H, TAB_H // 2,
+                                                fill=TAB_BG)
+                self.append(self.bgs[the_count])
         # a slightly lighter band behind the rooms, so the sub-menu reads as one
         self.sub_bg = RoundRect(0, 3, TAB_W * max(1, len(ROOM_TABS)), TAB_H - 6, (TAB_H - 6) // 2,
                                 fill=0x2A2A2E)
@@ -272,10 +273,10 @@ class TabBar(displayio.Group):
         """Arrange the bar for the active page (a room expands it)."""
         self.expanded = expanded
         self.entries = bar_entries(expanded)
-        count = len(self.entries)
-        self.x = (W - TAB_W * count) // 2
+        the_count = len(self.entries)
+        self.x = (W - TAB_W * the_count) // 2
         for n, bg in self.bgs.items():
-            bg.hidden = n != count
+            bg.hidden = n != the_count
         for name, label in self.labels.items():
             label.hidden = name not in self.entries
             if not label.hidden:
@@ -441,10 +442,10 @@ meter_source = "music"
 def build_page(name):
     """Make the tiles of one tab (or the music page) and fill them in."""
     global music_page  # pylint: disable=global-statement
-    tab = tab_spec(name)
+    the_tab = tab_spec(name)
     slot = page_slots[name]
     built_pages.add(name)
-    if tab.get("page") == "music":   # the music player fills its tab as one tile
+    if the_tab.get("page") == "music":   # the music player fills its tab as one tile
         music_page = MusicPage(player, ring, microphone)
         music_page.resize(W - 2 * MARGIN, H - HEADER_H - MARGIN)
         music_page.x, music_page.y = MARGIN, 0
@@ -455,15 +456,15 @@ def build_page(name):
         slot.append(music_page)
         grids[name] = slot
         return
-    if not tab.get("tiles"):   # a tab with no tiles yet gets a placeholder
+    if not the_tab.get("tiles"):   # a tab with no tiles yet gets a placeholder
         slot.append(text(name + " page", MEDIUM, WHITE, (0.5, 0.5),
                          (W // 2, (H - HEADER_H) // 2)))
         return
-    columns, rows = tab.get("grid", (4, 2))
+    columns, rows = the_tab.get("grid", (4, 2))
     page = GridLayout(x=MARGIN - PAD, y=0, width=W - 2 * (MARGIN - PAD),
                       height=H - HEADER_H - (MARGIN - PAD),
                       grid_size=(columns, rows), cell_padding=PAD)
-    for spec in tab["tiles"]:
+    for spec in the_tab["tiles"]:
         page.add_content(make_tile(spec, name), grid_position=tuple(spec["at"]),
                          cell_size=tuple(spec.get("size", (1, 1))))
     slot.append(page)
@@ -639,10 +640,10 @@ def light_send_tick(force=False):
     global pending_light, last_light_send  # pylint: disable=global-statement
     if pending_light is None:
         return
-    now = time.monotonic()
-    if force or now >= light_quiet_at or now >= last_light_send + LIGHT_SEND_EVERY:
+    the_now = time.monotonic()
+    if force or the_now >= light_quiet_at or the_now >= last_light_send + LIGHT_SEND_EVERY:
         publish(*pending_light)  # pylint: disable=not-an-iterable
-        pending_light, last_light_send = None, now
+        pending_light, last_light_send = None, the_now
 
 
 root = displayio.Group()
@@ -917,8 +918,8 @@ class ChartSheet(displayio.Group):
         self.graph.SHOW_NAME = False
         self.graph.resize(W - 2 * MARGIN, H - 170)
         self.graph.x, self.graph.y = MARGIN, 150
-        for item in (self.value, self.status, self.pager, self.graph, self.note):
-            self.append(item)
+        for the_item in (self.value, self.status, self.pager, self.graph, self.note):
+            self.append(the_item)
         self.tiles, self.index = [], 0
 
     def open(self, tile, tiles):
@@ -941,8 +942,8 @@ class ChartSheet(displayio.Group):
             self.value.text, self.status.text = tile.temp.text, tile.status.text
             self.status.color = tile.status.color
         self.graph.set_series(0, [])
-        for item in self.graph.y_labels[0]:
-            item.text = "--"
+        for the_item in self.graph.y_labels[0]:
+            the_item.text = "--"
         self.note.text = "Loading..."
         display.refresh()
         try:
@@ -987,8 +988,8 @@ class MoonCalendar(displayio.Group):
             disc = displayio.TileGrid(bitmap, pixel_shader=palette,
                                       x=x + self.cw - d - 14, y=y + 10)
             label = text("", SMALL, YELLOW, (0, 1.0), (x + 16, y + self.ch - 14))
-            for item in (box, number, disc, label):
-                self.append(item)
+            for the_item in (box, number, disc, label):
+                self.append(the_item)
             self.cells.append((box, number, bitmap, disc, label))
         self.year = self.month = None
 
@@ -1001,14 +1002,14 @@ class MoonCalendar(displayio.Group):
         self.title.text = f"{MONTH_NAMES[month - 1]} {year}"
         today = time.localtime()
         first = time.localtime(time.mktime((year, month, 1, 12, 0, 0, 0, -1, -1)))
-        start = (first.tm_wday + 1) % 7          # tm_wday: Monday = 0; grid starts Sunday
+        the_start = (first.tm_wday + 1) % 7          # tm_wday: Monday = 0; grid starts Sunday
         days = 31
         while time.localtime(time.mktime((year, month, days, 12, 0, 0, 0, -1, -1))).tm_mon != month:
             days -= 1
         offset = clock_sync["utc_offset"] or 0
         prev = moon_phase(time.mktime((year, month, 1, 12, 0, 0, 0, -1, -1)) - 86400 - offset)
         for i, (box, number, bitmap, disc, label) in enumerate(self.cells):
-            day = i - start + 1
+            day = i - the_start + 1
             if 1 <= day <= days:
                 box.hidden = number.hidden = disc.hidden = False
                 number.text = str(day)
@@ -1042,8 +1043,8 @@ class OverviewSheet(displayio.Group):
         self.note = text("", SMALL, GREY, (0.5, 0.5), (W // 2, H // 2 + 40))
         self.legend = displayio.Group()
         self.plot = displayio.Group()
-        for item in (self.total, self.total_caption, self.legend, self.plot, self.note):
-            self.append(item)
+        for the_item in (self.total, self.total_caption, self.legend, self.plot, self.note):
+            self.append(the_item)
         self.spark = None
         self.cache = overview_cache   # tab name -> (monotonic time, series, data, fetched)
 
@@ -1095,17 +1096,17 @@ class OverviewSheet(displayio.Group):
         self.hint.text = f"each line on its own scale  -  fetched {fetched}  -  pull down to close"
 
         # legend: name + latest value, up to 4 per row, with each line's range under it
-        latest, ranges = [], []
+        the_latest, ranges = [], []
         for rows in data:
             values = [v for _, v in rows]
-            latest.append(values[-1] if values else None)
+            the_latest.append(values[-1] if values else None)
             ranges.append((min(values), max(values)) if values else None)
         cols = min(4, max(1, len(series)))
         col_w = (W - 2 * MARGIN) // cols
         for i, (label, feed, color, fmt) in enumerate(series):
             x = MARGIN + (i % cols) * col_w
             y = 150 + (i // cols) * 70
-            value = fmt.format(latest[i]) if latest[i] is not None else "--"
+            value = fmt.format(the_latest[i]) if the_latest[i] is not None else "--"
             self.legend.append(text(f"{label}  {value}", SMALL, color, (0, 0), (x, y)))
             rng = ranges[i]
             self.legend.append(text(
@@ -1138,8 +1139,8 @@ class OverviewSheet(displayio.Group):
                                       update=False)
             self.spark.update_line()
         # totals (Energy): sum of the latest values, and kWh since local midnight
-        if spec and spec.get("total") and any(v is not None for v in latest):
-            now_total = sum(v for v in latest if v is not None)
+        if spec and spec.get("total") and any(v is not None for v in the_latest):
+            now_total = sum(v for v in the_latest if v is not None)
             self.total.text = f"{now_total:.1f} kW"
             t = time.localtime()
             midnight = (time.mktime((t.tm_year, t.tm_mon, t.tm_mday, 0, 0, 0, 0, -1, -1))
@@ -1214,16 +1215,16 @@ def read_system():
 def system_tick():
     """Called from the main loop: refresh readings, keep history, update the sheet."""
     global next_system_read, next_system_sample  # pylint: disable=global-statement
-    now = time.monotonic()
-    if now < next_system_read:
+    the_now = time.monotonic()
+    if the_now < next_system_read:
         return
-    next_system_read = now + 10
+    next_system_read = the_now + 10
     values = read_system()
     if not values:
         return
     system_now.update(values)
-    if now >= next_system_sample:
-        next_system_sample = now + SYSTEM.get("sample_minutes", 15) * 60
+    if the_now >= next_system_sample:
+        next_system_sample = the_now + SYSTEM.get("sample_minutes", 15) * 60
         for key, value in values.items():
             system_history[key] = (system_history[key] + [value])[-100:]
         if system_sheet:
@@ -1307,8 +1308,8 @@ def open_calendar():
     global moon_calendar  # pylint: disable=global-statement
     if moon_calendar is None:
         moon_calendar = MoonCalendar()     # 42 cells; built on each open
-    now = time.localtime()
-    moon_calendar.show(now.tm_year, now.tm_mon)
+    the_now = time.localtime()
+    moon_calendar.show(the_now.tm_year, the_now.tm_mon)
     present(moon_calendar)
 
 
@@ -1405,8 +1406,8 @@ class SettingsSheet(displayio.Group):
         self.add_button(1, y, 120, "Go", "restart")
         y = 150 + 5 * self.ROW_H + 4            # under the left column's five rows
         self.status = [text("", SMALL, GREY, (0, 0), (self.left(0), y + i * 32)) for i in range(3)]
-        for item in self.status:
-            self.append(item)
+        for the_item in self.status:
+            self.append(the_item)
         self.refresh()
 
     def left(self, column):
@@ -1549,9 +1550,10 @@ class BackgroundSheet(displayio.Group):
         self.hint.text = "tap a color for each end  -  pull down to close"
         self.rows = {}        # "top" / "bottom" -> (y, [x of each swatch])
         self.selectors = {}   # "top" / "bottom" -> the white ring on the chosen swatch
-        count = len(BACKGROUND_SWATCHES)
-        xs = [MARGIN + self.RADIUS + 12 + i * (W - 2 * MARGIN - 2 * self.RADIUS - 24) // (count - 1)
-              for i in range(count)]
+        the_count = len(BACKGROUND_SWATCHES)
+        spacing = W - 2 * MARGIN - 2 * self.RADIUS - 24
+        xs = [MARGIN + self.RADIUS + 12 + i * spacing // (the_count - 1)
+              for i in range(the_count)]
         for row, end in enumerate(("top", "bottom")):
             y = 230 + row * 150
             self.append(text(f"{end[0].upper()}{end[1:]} color", MEDIUM, WHITE, (0, 0),
@@ -1587,12 +1589,12 @@ class BackgroundSheet(displayio.Group):
         self.hint.text = (f"#{background.start:06X} to #{background.end:06X}"
                           "  -  tap a color for each end  -  pull down to close")
 
-    def apply(self, start, end):
-        background.set_colors(start, end)
-        prefs["background"] = [start, end]
+    def apply(self, the_start, end):
+        background.set_colors(the_start, end)
+        prefs["background"] = [the_start, end]
         save_prefs()
         self.show_colors()
-        print(f"Background: #{start:06X} to #{end:06X}")
+        print(f"Background: #{the_start:06X} to #{end:06X}")
 
     def tap(self, point):
         x, y = point
@@ -2068,10 +2070,10 @@ asleep = False
 last_touch = time.monotonic()
 
 
-def is_night(now):
-    start, end = BACKLIGHT.get("night_start", 22), BACKLIGHT.get("night_end", 7)
-    h = now.tm_hour
-    return (h >= start or h < end) if start > end else (start <= h < end)
+def is_night(the_now):
+    the_start, end = BACKLIGHT.get("night_start", 22), BACKLIGHT.get("night_end", 7)
+    h = the_now.tm_hour
+    return (h >= the_start or h < end) if the_start > end else (the_start <= h < end)
 
 
 def set_backlight(level):
@@ -2083,10 +2085,10 @@ def set_backlight(level):
         pass
 
 
-def backlight_tick(now):
+def backlight_tick(the_now):
     """Once a minute: day/night level, and sleep after idle at night."""
     global asleep  # pylint: disable=global-statement
-    night = is_night(now) and BACKLIGHT.get("night_enabled", True)
+    night = is_night(the_now) and BACKLIGHT.get("night_enabled", True)
     sleep_after = BACKLIGHT.get("sleep_after_minutes", 20) * 60
     if not asleep:
         wanted = BACKLIGHT.get("night", 1) if night else BACKLIGHT.get("day", 8)
@@ -2185,13 +2187,13 @@ def relative(point, corner):
     return (point[0] - corner[0], point[1] - corner[1])
 
 
-def release_velocity(samples):
+def release_velocity(the_samples):
     """(vx, vy) in px/s over roughly the last 60 ms of (t, x, y) samples."""
-    if len(samples) < 2:
+    if len(the_samples) < 2:
         return 0.0, 0.0
-    t1, x1, y1 = samples[-1]
-    t0, x0, y0 = samples[0]
-    for t0, x0, y0 in reversed(samples[:-1]):
+    t1, x1, y1 = the_samples[-1]
+    t0, x0, y0 = the_samples[0]
+    for t0, x0, y0 in reversed(the_samples[:-1]):
         if t1 - t0 > 0.06:
             break
     dt = (t1 - t0) or 0.001
@@ -2208,33 +2210,33 @@ def press_tile(tile, point):
         tile.release(point)
 
 
-def on_release(start, end, held, dragging, samples):
+def on_release(the_start, end, the_held, the_dragging, the_samples):
     """Finger lifted. Velocity decides swipes (a short fast flick counts),
     position decides taps. An open sheet gets first say."""
-    if held and hasattr(held[0], "highlight"):
-        held[0].highlight(False)
-    vx, vy = release_velocity(samples)
-    dx, dy = end[0] - start[0], end[1] - start[1]
+    if the_held and hasattr(the_held[0], "highlight"):
+        the_held[0].highlight(False)
+    vx, vy = release_velocity(the_samples)
+    dx, dy = end[0] - the_start[0], end[1] - the_start[1]
     tap = abs(dx) < TAP_PX and abs(dy) < TAP_PX
     swipe_h = abs(dx) > abs(dy) and (abs(dx) > SWIPE_PX or abs(vx) > FLICK)
     pull = dy > abs(dx) and (dy > PULL_PX or vy > FLICK)
     direction = dx if abs(dx) >= TAP_PX else vx     # tiny travel: go by velocity
 
     if sheet is not None:
-        if dragging:                                   # an EQ or brightness slider
+        if the_dragging:                                   # an EQ or brightness slider
             sheet.release(end)
         elif sheet is slideshow and not swipe_h:
             dismiss()                                  # any touch ends the slideshow
-        elif pull or (tap and start[1] < 60):
+        elif pull or (tap and the_start[1] < 60):
             dismiss()
         elif swipe_h and hasattr(sheet, "step"):
             sheet.step(1 if direction < 0 else -1)   # left = next
         elif tap and hasattr(sheet, "tap"):
             player.click()
-            sheet.tap(start)                           # settings rows, buttons
+            sheet.tap(the_start)                           # settings rows, buttons
         return
-    if dragging:
-        tile, corner = held
+    if the_dragging:
+        tile, corner = the_held
         tile.release(relative(end, corner))
         return
     if swipe_h:
@@ -2243,7 +2245,7 @@ def on_release(start, end, held, dragging, samples):
     if not tap:
         return
 
-    x, y = start
+    x, y = the_start
     entry = tab_bar.entry_at(x, y)
     if entry:
         tab_tapped(entry)
@@ -2256,18 +2258,18 @@ def on_release(start, end, held, dragging, samples):
         if action:
             player.click()
             do_tap(action)
-    elif held:
-        tile, corner = held
-        press_tile(tile, relative(start, corner))
+    elif the_held:
+        tile, corner = the_held
+        press_tile(tile, relative(the_start, corner))
 
 
-def update_clock(now):
-    clock.text = format_time(now)
+def update_clock(the_now):
+    clock.text = format_time(the_now)
     for tile in clock_tiles:
-        tile.set_time(now)
+        tile.set_time(the_now)
     for tile in moon_tiles:   # the RTC holds local time; the moon wants UTC
-        tile.set_time(time.mktime(now) - (clock_sync["utc_offset"] or 0))
-    date_label.text = f"{DAYS[now.tm_wday]}, {MONTHS[now.tm_mon - 1]} {now.tm_mday}"
+        tile.set_time(time.mktime(the_now) - (clock_sync["utc_offset"] or 0))
+    date_label.text = f"{DAYS[the_now.tm_wday]}, {MONTHS[the_now.tm_mon - 1]} {the_now.tm_mday}"
 
 
 show_built_tab(0)
