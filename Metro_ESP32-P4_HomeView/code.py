@@ -3,7 +3,7 @@
 # SPDX-FileCopyrightText: 2026 Mikey Sklar for Adafruit Industries
 #
 # SPDX-License-Identifier: MIT
-# pylint: disable=global-statement,redefined-outer-name,too-many-branches,too-many-locals,too-many-statements,too-many-lines
+# pylint: disable=redefined-outer-name,too-many-branches,too-many-locals,too-many-statements,too-many-lines
 
 """
 Home dashboard code for the Metro ESP32-P4: Liz's config-driven dashboard, plus
@@ -206,7 +206,7 @@ prefs_dirty = False
 
 def save_prefs():
     """Write the settings to the card - later, if music is streaming from it."""
-    global prefs_dirty
+    global prefs_dirty  # pylint: disable=global-statement
     if player.state == "play":
         prefs_dirty = True
         return
@@ -440,7 +440,7 @@ meter_source = "music"
 
 def build_page(name):
     """Make the tiles of one tab (or the music page) and fill them in."""
-    global music_page
+    global music_page  # pylint: disable=global-statement
     tab = tab_spec(name)
     slot = page_slots[name]
     built_pages.add(name)
@@ -505,7 +505,7 @@ def collect_garbage():
 
 def drop_page(name):
     """Take a tab's tiles off the screen tree and forget them."""
-    global music_page, meter_source
+    global music_page, meter_source  # pylint: disable=global-statement
     slot = page_slots[name]
     built_pages.discard(name)
     if music_page is not None and music_page.tab == name:
@@ -558,7 +558,7 @@ def tile_box(tile):
 
 def set_focus(tile):
     """Frame a tile, or take the frame away with None. Restarts the idle timer."""
-    global focus, focus_until
+    global focus, focus_until  # pylint: disable=global-statement
     focus = tile
     focus_until = time.monotonic() + FOCUS_IDLE
     if tile is None:
@@ -621,7 +621,7 @@ def pad_press():
 
 def nudge_light(step):
     """LT / RT on a framed light: move its dimmer now, send it from light_send_tick()."""
-    global pending_light, light_quiet_at
+    global pending_light, light_quiet_at  # pylint: disable=global-statement
     set_focus(focus)
     if not focus.nudge(step):
         return
@@ -636,7 +636,7 @@ def nudge_light(step):
 def light_send_tick(force=False):
     """Send a trigger-dimmed light to Adafruit IO, at most once a LIGHT_SEND_EVERY
     while the trigger is held, so a held trigger doesn't hit IO's rate limit."""
-    global pending_light, last_light_send
+    global pending_light, last_light_send  # pylint: disable=global-statement
     if pending_light is None:
         return
     now = time.monotonic()
@@ -770,7 +770,7 @@ def load_weather():
         day = report["forecast_days_1"]
         weather["sunrise"] = format_time(utc_to_local(day["sunrise"]))
         weather["sunset"] = format_time(utc_to_local(day["sunset"]))
-    global last_weather
+    global last_weather  # pylint: disable=global-statement
     last_weather = weather
     for tile in weather_tiles:
         tile.show_weather(weather)
@@ -858,7 +858,7 @@ sheet = None
 
 def present(group):
     """Show a sheet. Live video sits on the top-level group, so stop it first."""
-    global sheet
+    global sheet  # pylint: disable=global-statement
     for tile in live_tiles:
         tile.stop(root)
     while len(sheet_slot):
@@ -868,7 +868,7 @@ def present(group):
 
 
 def dismiss():
-    global sheet
+    global sheet  # pylint: disable=global-statement
     while len(sheet_slot):
         sheet_slot.pop()
     sheet = None
@@ -879,8 +879,8 @@ def dismiss():
 def drop_sheets():
     """Forget the sheets (they're rebuilt on the next open) so the display engine
     gets their memory back. The slideshow keeps its one big canvas."""
-    global chart_sheet, moon_calendar, overview_sheet, system_sheet, settings_sheet
-    global ring_sheet, eq_sheet, command_bar, background_sheet
+    global chart_sheet, moon_calendar, overview_sheet, system_sheet, settings_sheet  # pylint: disable=global-statement
+    global ring_sheet, eq_sheet, command_bar, background_sheet  # pylint: disable=global-statement
     chart_sheet = moon_calendar = overview_sheet = system_sheet = settings_sheet = None
     ring_sheet = eq_sheet = command_bar = background_sheet = None
     collect_garbage()
@@ -1154,7 +1154,7 @@ overview_cache = {}
 
 
 def open_overview(tab_name):
-    global overview_sheet
+    global overview_sheet  # pylint: disable=global-statement
     print("Overview:", tab_name)
     if overview_sheet is None:
         overview_sheet = OverviewSheet()
@@ -1192,7 +1192,7 @@ def read_system():
     read failed. The library polls the sensor and raises RuntimeError if the
     (shared) I2C bus keeps it waiting too long - skip that reading and carry on;
     after ten misses in a row, stop asking."""
-    global bme, system_failures
+    global bme, system_failures  # pylint: disable=global-statement
     if bme is None:
         return None
     try:
@@ -1213,7 +1213,7 @@ def read_system():
 
 def system_tick():
     """Called from the main loop: refresh readings, keep history, update the sheet."""
-    global next_system_read, next_system_sample
+    global next_system_read, next_system_sample  # pylint: disable=global-statement
     now = time.monotonic()
     if now < next_system_read:
         return
@@ -1282,7 +1282,7 @@ class SystemSheet(displayio.Group):
 
 
 def open_system():
-    global system_sheet
+    global system_sheet  # pylint: disable=global-statement
     if system_sheet is None:
         system_sheet = SystemSheet()
     system_sheet.refresh_gauges()
@@ -1294,7 +1294,7 @@ moon_calendar = None
 
 
 def open_chart(tile):
-    global chart_sheet
+    global chart_sheet  # pylint: disable=global-statement
     grid = grids.get(TABS[pages.showing_page_index])
     tiles = [t for t in grid if getattr(t, "feed_key", None) and isinstance(t, (Gauge, TempTile))]
     if chart_sheet is None:
@@ -1304,7 +1304,7 @@ def open_chart(tile):
 
 
 def open_calendar():
-    global moon_calendar
+    global moon_calendar  # pylint: disable=global-statement
     if moon_calendar is None:
         moon_calendar = MoonCalendar()     # 42 cells; built on each open
     now = time.localtime()
@@ -1469,7 +1469,7 @@ class SettingsSheet(displayio.Group):
                                f"{gc.mem_free() // 1024} KB free")
 
     def tap(self, point):
-        global slideshow_auto
+        global slideshow_auto  # pylint: disable=global-statement
         x, y = point
         for row_y, kind, payload, extra, column in self.rows:
             if not row_y - 10 <= y < row_y + 62:
@@ -1521,7 +1521,7 @@ settings_sheet = None
 
 
 def open_settings():
-    global settings_sheet
+    global settings_sheet  # pylint: disable=global-statement
     if settings_sheet is None:
         settings_sheet = SettingsSheet()
     settings_sheet.refresh()
@@ -1620,7 +1620,7 @@ background_sheet = None
 
 
 def open_background():
-    global background_sheet
+    global background_sheet  # pylint: disable=global-statement
     if background_sheet is None:
         background_sheet = BackgroundSheet()
     background_sheet.show_colors()
@@ -1681,7 +1681,7 @@ class RingSheet(displayio.Group):
         self.panel.release(self.in_panel(point))
 
     def tap(self, point):
-        global gauge_source
+        global gauge_source  # pylint: disable=global-statement
         x, y = point
         if x >= self.source_x:
             for i, box in enumerate(self.source_boxes):
@@ -1700,7 +1700,7 @@ ring_sheet = None
 
 
 def open_ring_sheet():
-    global ring_sheet
+    global ring_sheet  # pylint: disable=global-statement
     if ring_sheet is None:
         ring_sheet = RingSheet()
     ring_sheet.refresh()
@@ -1725,7 +1725,7 @@ next_gauge = 0
 
 def gauge_tick(force=False):
     """Every few seconds: the Air Gauge's fill and color from its source."""
-    global next_gauge
+    global next_gauge  # pylint: disable=global-statement
     if not force and time.monotonic() < next_gauge:
         return
     next_gauge = time.monotonic() + 5
@@ -1747,7 +1747,7 @@ eq_sheet = None
 
 
 def open_eq():
-    global eq_sheet
+    global eq_sheet  # pylint: disable=global-statement
     if eq_sheet is None:
         eq_sheet = EqSheet(player, W, H, sheet_frame)
     eq_sheet.show()
@@ -1761,7 +1761,7 @@ listening = False
 def meter_tick():
     """Feed the Music tab's meter (and the ring's Sound Meter mode) from the
     music, or from the USB microphone when the meter has been tapped over."""
-    global next_meter, listening
+    global next_meter, listening  # pylint: disable=global-statement
     on_screen = (music_page is not None and sheet is None
                  and TABS[pages.showing_page_index] == music_page.tab)
     source = music_page.source if music_page else "music"
@@ -1803,7 +1803,7 @@ slideshow_auto = bool(SLIDES.get("auto", True) and images)
 def rescan_card(force=False):
     """Look at the card again (after swapping it, or adding files). force: the
     card stopped answering (every file "not found"), so start it over first."""
-    global sd_error
+    global sd_error  # pylint: disable=global-statement
     sd_error = mount_sd(force)
     del images[:]
     if not sd_error:
@@ -1922,7 +1922,7 @@ command_bar = None
 
 
 def open_command_bar():
-    global command_bar
+    global command_bar  # pylint: disable=global-statement
     if command_bar is None:
         command_bar = CommandBar()
     command_bar.line = ""
@@ -1972,7 +1972,7 @@ muted_volume = None
 
 
 def music_key(action):
-    global muted_volume
+    global muted_volume  # pylint: disable=global-statement
     if action == "toggle":
         player.toggle()
     elif action == "prev":
@@ -2027,7 +2027,7 @@ def pad_key(key):
 
 
 def keyboard_tick():
-    global last_touch
+    global last_touch  # pylint: disable=global-statement
     for key in keyboard.poll() + gamepad.poll():
         last_touch = time.monotonic()    # a key counts as activity (keeps the slideshow off)
         if key.startswith("PAD_"):
@@ -2075,7 +2075,7 @@ def is_night(now):
 
 
 def set_backlight(level):
-    global backlight
+    global backlight  # pylint: disable=global-statement
     backlight = level
     try:
         panel.brightness = level
@@ -2085,7 +2085,7 @@ def set_backlight(level):
 
 def backlight_tick(now):
     """Once a minute: day/night level, and sleep after idle at night."""
-    global asleep
+    global asleep  # pylint: disable=global-statement
     night = is_night(now) and BACKLIGHT.get("night_enabled", True)
     sleep_after = BACKLIGHT.get("sleep_after_minutes", 20) * 60
     if not asleep:
@@ -2112,7 +2112,7 @@ def later(function, *args):
     the touch or keyboard handler. Building a sheet full of labels goes through
     GridLayout, the tiles, bitmap_label and the font; done from deep inside a
     handler, that overflowed CircuitPython's pystack."""
-    global pending_call
+    global pending_call  # pylint: disable=global-statement
     pending_call = (function, args)
 
 
@@ -2121,7 +2121,7 @@ def show_tab(index):
     from inside the touch or keyboard handler: building a graph tile goes
     through GridLayout, the tile, bitmap_label and the font, and from deep in a
     handler that overflowed CircuitPython's pystack."""
-    global pending_tab
+    global pending_tab  # pylint: disable=global-statement
     index = max(0, min(index, len(TABS) - 1))
     if TABS[index] not in built_pages:
         pending_tab = index
@@ -2130,7 +2130,7 @@ def show_tab(index):
 
 
 def show_built_tab(index):
-    global last_room, pending_tab
+    global last_room, pending_tab  # pylint: disable=global-statement
     pending_tab = None
     name = TABS[index]
     keep = focus if focus is not None and focus.tab == name else None   # a sheet closed
