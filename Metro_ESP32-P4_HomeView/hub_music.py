@@ -247,6 +247,22 @@ def mmss(seconds):
     return f"{seconds // 60}:{seconds % 60:02d}"
 
 
+def alarm_sample(fmt):
+    """The kitchen timer's alarm in the mixer's format: two 120 ms beeps at 880 Hz,
+    80 ms apart, then a pause, 0.7 s in all so it repeats when looped. Edges fade
+    over 5 ms so the beeps don't click."""
+    rate, channels = fmt
+    beep, fade = rate * 120 // 1000, rate * 5 // 1000
+    buf = array.array("h", bytes(2 * channels * (rate * 700 // 1000)))
+    for i in range(beep):
+        edge = min(1.0, i / fade, (beep - i) / fade)
+        value = int(12000 * edge * math.sin(2 * math.pi * 880 * i / rate))
+        for start in (0, rate * 200 // 1000):           # the second beep
+            for channel in range(channels):
+                buf[(start + i) * channels + channel] = value
+    return audiocore.RawSample(buf, sample_rate=rate, channel_count=channels)
+
+
 # ---------- The player ----------
 class Player:
     """MP3 playback through I2S with a volume, a 10-band EQ, a tap for the meter
@@ -268,6 +284,8 @@ class Player:
         self.fmt = None           # (sample rate, channels) the chain was built for
         self.filters = []         # [(kind, synthio.Biquad)] in the filter chain
         self.click_sample = None
+        self.alarm_sample = None
+        self.alarm_on = False     # the kitchen timer is ringing
         self.click_sounds = click_sounds
         self.analyzer = None
         self.tracks = []          # paths
@@ -313,12 +331,26 @@ class Player:
             for channel in range(fmt[1]):
                 buf[i * fmt[1] + channel] = value
         self.click_sample = audiocore.RawSample(buf, sample_rate=fmt[0], channel_count=fmt[1])
+        self.alarm_sample = alarm_sample(fmt)
         self.mixer.voice[1].level = 0.6
         self.effect.play(self.mixer)
         self.audio.play(self.effect)      # the mixer plays silence until a voice has sound
         self.apply_volume()
         self.apply_eq()
+        if self.alarm_on:                 # a rebuild (a new track's format) cut it off
+            self.mixer.voice[1].play(self.alarm_sample, loop=True)
         print("Audio: %d Hz, %d channel(s)" % fmt)
+
+    def alarm(self, on):
+        """The kitchen timer's beep-beep, looped on the tap-sound voice until
+        turned off. It plays over music without pausing it."""
+        self.alarm_on = on
+        if self.mixer is None:
+            return
+        if on:
+            self.mixer.voice[1].play(self.alarm_sample, loop=True)
+        else:
+            self.mixer.voice[1].stop()
 
     def apply_volume(self):
         if self.mixer is not None:

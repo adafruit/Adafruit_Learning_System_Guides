@@ -39,11 +39,11 @@ from adafruit_display_shapes.multisparkline import MultiSparkline
 from adafruit_displayio_layout.widgets.switch_round import SwitchRound
 from adafruit_displayio_layout.layouts.grid_layout import GridLayout
 from adafruit_displayio_layout.layouts.page_layout import PageLayout
-from tiles import (WHITE, GREY, GREEN, YELLOW, RED, BLUE, TILE_COLOR, SMALL, MEDIUM, LARGE,
-                   text, circle, mix, format_time, Gauge, TempTile, LightTile,
+from tiles import (WHITE, GREY, GREEN, YELLOW, ORANGE, RED, BLUE, TILE_COLOR, SMALL, MEDIUM,
+                   LARGE, text, circle, mix, format_time, Gauge, TempTile, LightTile,
                    PhotoTile, WeatherTile, ForecastTile, ConditionTile, HistoryTile,
-                   GraphTile, ClockTile, LiveTile, MoonTile, moon_phase, moon_palette,
-                   draw_moon, QUARTER_NAMES, band)
+                   GraphTile, ClockTile, LiveTile, MoonTile, TimerTile, timer_text, make_ring,
+                   moon_phase, moon_palette, draw_moon, QUARTER_NAMES, band, TRACK)
 from hub_keyboard import Keyboard
 from hub_gamepad import Gamepad
 from hub_ring import Ring, RingPanel, COLOR_NAMES
@@ -383,7 +383,7 @@ def light_changed(feed, color):
 
 
 TITLE_ONLY_TILES = {"photo": PhotoTile, "conditions": ConditionTile, "clock": ClockTile,
-                    "moon": MoonTile}
+                    "moon": MoonTile, "timer": TimerTile}
 
 
 def make_tile(spec, tab_name):
@@ -415,7 +415,8 @@ def make_tile(spec, tab_name):
         listen(spec["feed"], tile)
     tile.tab = tab_name
     tile.feed_key = spec.get("feed")          # gauges with a feed open a chart when tapped
-    tile.tap = spec.get("tap")                # "tab:<name>", "calendar", "system", ...
+    # "tab:<name>", "calendar", "system", ...; a timer tile opens the timer by default
+    tile.tap = spec.get("tap", "timer" if kind == "timer" else None)
     all_tiles.append(tile)
     return tile
 
@@ -434,6 +435,7 @@ for tab in config["tabs"]:
 music_page = None
 built_pages = set()  # tab names whose page is on the screen tree now
 weather_tiles, history_tiles, clock_tiles, live_tiles, moon_tiles = [], [], [], [], []
+timer_tiles = []
 last_weather = None  # the last weather report, replayed into a new page
 history_cache = {}   # feed -> 24 h values, replayed into a new page
 meter_source = "music"
@@ -474,6 +476,9 @@ def build_page(name):
     clock_tiles[:] = [tile for tile in all_tiles if isinstance(tile, ClockTile)]
     live_tiles[:] = [tile for tile in all_tiles if isinstance(tile, LiveTile)]
     moon_tiles[:] = [tile for tile in all_tiles if isinstance(tile, MoonTile)]
+    timer_tiles[:] = [tile for tile in all_tiles if isinstance(tile, TimerTile)]
+    for tile in timer_tiles:
+        tile.show(timer_seconds_left(), timer_state)
     # Fill the new tiles from what's already known
     for feed, receivers in listeners.items():
         if feed in latest:
@@ -519,7 +524,7 @@ def drop_page(name):
     grids.pop(name, None)
     del all_tiles[:]
     listeners.clear()
-    for lst in (weather_tiles, history_tiles, clock_tiles, live_tiles, moon_tiles):
+    for lst in (weather_tiles, history_tiles, clock_tiles, live_tiles, moon_tiles, timer_tiles):
         del lst[:]
     collect_garbage()
 
@@ -870,6 +875,8 @@ def present(group):
 
 def dismiss():
     global sheet  # pylint: disable=global-statement
+    if timer_state == "ringing":      # closing the sheet (pull down, Esc) stops the alarm
+        timer_stop_ringing()
     while len(sheet_slot):
         sheet_slot.pop()
     sheet = None
@@ -881,9 +888,9 @@ def drop_sheets():
     """Forget the sheets (they're rebuilt on the next open) so the display engine
     gets their memory back. The slideshow keeps its one big canvas."""
     global chart_sheet, moon_calendar, overview_sheet, system_sheet, settings_sheet  # pylint: disable=global-statement
-    global ring_sheet, eq_sheet, command_bar, background_sheet  # pylint: disable=global-statement
+    global ring_sheet, eq_sheet, command_bar, background_sheet, timer_sheet  # pylint: disable=global-statement
     chart_sheet = moon_calendar = overview_sheet = system_sheet = settings_sheet = None
-    ring_sheet = eq_sheet = command_bar = background_sheet = None
+    ring_sheet = eq_sheet = command_bar = background_sheet = timer_sheet = None
     collect_garbage()
 
 
@@ -1314,7 +1321,8 @@ def open_calendar():
 
 
 def do_tap(action):
-    """A tile's "tap" from config.json: "tab:<name>", "calendar", "system" or "overview"."""
+    """A tile's "tap" from config.json: "tab:<name>", "calendar", "system", "timer" or
+    "overview"."""
     print("Tap:", action)
     if action.startswith("tab:") and action[4:] in TABS:
         show_tab(TABS.index(action[4:]))
@@ -1328,6 +1336,8 @@ def do_tap(action):
         later(open_eq)
     elif action == "neopixels":
         later(open_ring_sheet)
+    elif action == "timer":
+        later(open_timer)
     elif action == "slideshow":
         later(start_slideshow)
     elif action == "overview":
@@ -1707,6 +1717,243 @@ def open_ring_sheet():
         ring_sheet = RingSheet()
     ring_sheet.refresh()
     present(ring_sheet)
+
+
+# ---------- Kitchen timer ----------
+# One timer for the whole hub, set from a "timer" tile. It's an end time on
+# time.monotonic_ns() checked from the main loop (CircuitPython has no timer
+# callbacks); the _ns clock keeps full precision however long the hub has been
+# up, where time.monotonic()'s float coarsens after days. The tiles and the
+# sheet only show it, so it keeps running while its tab isn't built.
+TIMER_RING_SECONDS = 120          # stop beeping by itself after this long
+TIMER_MAX_NS = 60 * 60 * 1_000_000_000   # a baking timer: an hour at most
+MINUTE_NS = 60 * 1_000_000_000
+timer_state = "idle"              # "idle", "running", "paused" or "ringing"
+timer_end_ns = 0                  # when a running timer is due
+timer_left_ns = 0                 # time set, or left when paused
+timer_rang_at = 0.0               # time.monotonic() when it started ringing
+timer_shown = None                # (seconds, state) last drawn, so it redraws once a second
+
+
+def timer_seconds_left():
+    if timer_state == "running":
+        return max(0, timer_end_ns - time.monotonic_ns()) / 1e9
+    return timer_left_ns / 1e9 if timer_state in ("paused", "idle") else 0
+
+
+def timer_set(left_ns):
+    """Set the time left, 0 to an hour. A running timer keeps running."""
+    global timer_end_ns, timer_left_ns  # pylint: disable=global-statement
+    left_ns = max(0, min(TIMER_MAX_NS, left_ns))
+    if timer_state == "ringing":
+        timer_stop_ringing()
+    if timer_state == "running":
+        timer_end_ns = time.monotonic_ns() + left_ns
+    else:
+        timer_left_ns = left_ns
+
+
+def timer_preset(minutes):
+    """A preset or the dial: set the time, and start it unless it's paused."""
+    timer_set(minutes * MINUTE_NS)
+    if timer_state == "idle":
+        timer_start_pause()
+
+
+def timer_start_pause():
+    global timer_end_ns, timer_left_ns, timer_state  # pylint: disable=global-statement
+    if timer_state == "running":
+        timer_left_ns = max(0, timer_end_ns - time.monotonic_ns())
+        timer_state = "paused"
+    elif timer_left_ns > 0:
+        timer_end_ns = time.monotonic_ns() + timer_left_ns
+        timer_state = "running"
+    print("Timer:", timer_state, timer_text(timer_seconds_left()))
+
+
+def timer_reset():
+    global timer_left_ns, timer_state  # pylint: disable=global-statement
+    if timer_state == "ringing":
+        timer_stop_ringing()
+    timer_left_ns, timer_state = 0, "idle"
+
+
+def timer_stop_ringing():
+    global timer_state  # pylint: disable=global-statement
+    player.alarm(False)
+    timer_state = "idle"
+    print("Timer: stopped")
+
+
+def timer_ring():
+    """Due: wake the screen, beep, and put the timer sheet up."""
+    global timer_state, timer_left_ns, timer_rang_at  # pylint: disable=global-statement
+    global asleep, last_touch  # pylint: disable=global-statement
+    timer_state, timer_left_ns, timer_rang_at = "ringing", 0, time.monotonic()
+    print("Timer: done")
+    if asleep:
+        asleep = False
+        set_backlight(BACKLIGHT.get("night", 1) if is_night(time.localtime())
+                      else BACKLIGHT.get("day", 8))
+    last_touch = time.monotonic()      # so the screen doesn't go back to sleep at once
+    player.alarm(True)
+    later(open_timer, False)
+
+
+def timer_tick():
+    """Every pass of the main loop: ring when due, stop ringing after a while,
+    and redraw the tiles and sheet when the shown second changes."""
+    global timer_shown  # pylint: disable=global-statement
+    if timer_state == "running" and time.monotonic_ns() >= timer_end_ns:
+        timer_ring()
+    elif timer_state == "ringing" and time.monotonic() - timer_rang_at > TIMER_RING_SECONDS:
+        timer_stop_ringing()
+    shown = (int(timer_seconds_left() + 0.999), timer_state)
+    if shown == timer_shown:
+        return
+    timer_shown = shown
+    for tile in timer_tiles:
+        tile.show(timer_seconds_left(), timer_state)
+    if timer_sheet is not None and sheet is timer_sheet:
+        timer_sheet.refresh()
+
+
+class TimerSheet(displayio.Group):
+    """Set the kitchen timer on a dial like the gauges: one segment per minute up
+    to an hour. Touch or drag the dial, or tap a preset; either starts it when
+    the finger lifts. Start / pause and reset below the presets. When it's
+    ringing, any tap stops it."""
+
+    PRESETS = (5, 10, 15, 30, 60)       # minutes
+    R = 190                             # dial radius
+    dial_ring = None                    # the ring bitmap, kept between opens
+
+    def __init__(self):
+        super().__init__()
+        frame, self.hint = sheet_frame("Timer")
+        self.append(frame)
+        r = self.R
+        self.cx, self.cy = MARGIN + 40 + r, HEADER_H + 30 + r
+        if TimerSheet.dial_ring is None:      # about a second, on the first open only
+            TimerSheet.dial_ring = make_ring(r, r // 5, 60)
+        self.palette = displayio.Palette(61)
+        self.palette.make_transparent(0)
+        self.append(displayio.TileGrid(TimerSheet.dial_ring, pixel_shader=self.palette,
+                                       x=self.cx - r, y=self.cy - r))
+        self.knob = circle(r // 10 + 6, self.cx, self.cy - r, WHITE)
+        self.append(self.knob)
+        self.readout = text("0:00", LARGE, WHITE, (0.5, 0.5), (self.cx, self.cy - 10))
+        self.append(self.readout)
+        self.status = text("", SMALL, GREY, (0.5, 0.5), (self.cx, self.cy + 60))
+        self.append(self.status)
+        self.dragging = False
+        self.minutes = 0                    # shown on the dial while dragging
+        # Presets and controls on the right
+        left = self.cx + r + 70
+        row_width, gap = W - MARGIN - left, 20
+        self.append(text("Presets (minutes)", SMALL, GREY, (0, 0), (left, HEADER_H + 40)))
+        self.boxes = []    # (RoundRect, label, action, (x, y, width, height))
+        rows = ((HEADER_H + 90, [(str(m), m) for m in self.PRESETS]),
+                (HEADER_H + 230, [("start", "start"), ("reset", "reset")]))
+        for y, buttons in rows:
+            w = (row_width - gap * (len(buttons) - 1)) // len(buttons)
+            for i, (label, action) in enumerate(buttons):
+                x = left + i * (w + gap)
+                box = RoundRect(x, y, w, 100, 28, fill=0x3A3A3C)
+                label_text = text(label, MEDIUM, WHITE, (0.5, 0.5), (x + w // 2, y + 50))
+                self.append(box)
+                self.append(label_text)
+                self.boxes.append((box, label_text, action, (x, y, w, 100)))
+        self.refresh()
+
+    def show_minutes(self, seconds, color):
+        """Fill the dial to seconds (of an hour) and put the knob at its end."""
+        filled = min(60, int(seconds / 60 + 0.999))
+        for i in range(60):
+            self.palette[i + 1] = color if i < filled else TRACK
+        # make_ring's angles: 0 at the bottom left (135 deg on screen), clockwise
+        angle = math.radians(135 + 270 * min(seconds, 3600) / 3600)
+        self.knob.x = self.cx + round((self.R - self.R // 10) * math.cos(angle))
+        self.knob.y = self.cy + round((self.R - self.R // 10) * math.sin(angle))
+
+    def refresh(self):
+        ringing = timer_state == "ringing"
+        seconds = self.minutes * 60 if self.dragging else timer_seconds_left()
+        self.show_minutes(seconds, ORANGE if ringing or timer_state == "running" else BLUE)
+        self.readout.text = "Done!" if ringing else timer_text(seconds)
+        self.readout.color = ORANGE if ringing else WHITE
+        self.status.text = {"idle": "drag or pick a preset", "running": "running",
+                            "paused": "paused", "ringing": "tap anywhere to stop"}[timer_state]
+        start_box, start_label, _, _ = self.boxes[len(self.PRESETS)]
+        start_label.text = "pause" if timer_state == "running" else "start"
+        start_box.fill = GREEN if timer_state == "running" else BLUE
+        for box, label_text, _, _ in self.boxes:
+            box.hidden = label_text.hidden = ringing
+
+    def minutes_at(self, point):
+        """Whole minutes for a point on the dial, or None if it's not on it."""
+        dx, dy = point[0] - self.cx, point[1] - self.cy
+        if not (self.R - 90) ** 2 <= dx * dx + dy * dy <= (self.R + 50) ** 2:
+            return None
+        angle = (math.degrees(math.atan2(dy, dx)) - 135) % 360   # as make_ring draws it
+        if angle > 270:                     # the gap at the bottom: the nearer end
+            angle = 0 if angle > 315 else 270
+        return round(angle / 270 * 60)
+
+    def press(self, point):
+        """A finger down on the dial makes the touch a drag."""
+        minutes = None if timer_state == "ringing" else self.minutes_at(point)
+        self.dragging = minutes is not None
+        if self.dragging:
+            self.minutes = minutes
+            self.refresh()
+        return self.dragging
+
+    def drag(self, point):
+        minutes = self.minutes_at(point)
+        if minutes is not None and minutes != self.minutes:
+            self.minutes = minutes
+            self.refresh()
+
+    def release(self, point):
+        self.drag(point)
+        self.dragging = False
+        if self.minutes:
+            timer_preset(self.minutes)
+        else:
+            timer_reset()
+        self.refresh()
+
+    def tap(self, point):
+        if timer_state == "ringing":
+            timer_stop_ringing()
+            self.refresh()
+            return
+        x, y = point
+        for _, _, action, (left, top, width, height) in self.boxes:
+            if left <= x < left + width and top <= y < top + height:
+                if action == "start":
+                    timer_start_pause()
+                elif action == "reset":
+                    timer_reset()
+                else:
+                    timer_preset(action)
+        self.refresh()
+
+
+timer_sheet = None
+
+
+def open_timer(stop_ringing=True):
+    """stop_ringing: a tap on the tile while it rings stops it; timer_ring()
+    opens the sheet without stopping."""
+    global timer_sheet  # pylint: disable=global-statement
+    if stop_ringing and timer_state == "ringing":
+        timer_stop_ringing()
+    if timer_sheet is None:
+        timer_sheet = TimerSheet()
+    timer_sheet.refresh()
+    present(timer_sheet)
 
 
 def gauge_reading():
@@ -2339,6 +2586,7 @@ while True:
     gauge_tick()     # the ring's Air Gauge, every 5 s
     ring.tick()      # draw the NeoPixels
     system_tick()    # BME680, every 10 s
+    timer_tick()     # the kitchen timer
     slideshow_tick()
 
     # Network: checked once per second so touch stays responsive
