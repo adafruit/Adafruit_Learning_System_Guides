@@ -705,6 +705,42 @@ class ClockTile(Tile):
         self.minute_hand.points = spoke(now.tm_min * 6, -12, self.r * 0.8, 5)
         self.hands.hidden = False
 
+
+def timer_text(seconds):
+    """A kitchen timer's time left: 4:05, or 1:04:05 past an hour."""
+    seconds = max(0, int(seconds + 0.999))   # round up, so it reads 0:00 only at the end
+    hours, rest = divmod(seconds, 3600)
+    if hours:
+        return f"{hours}:{rest // 60:02d}:{rest % 60:02d}"
+    return f"{rest // 60}:{rest % 60:02d}"
+
+
+class TimerTile(Tile):
+    """The kitchen timer: the time left, big, and what it's doing. The timer
+    itself lives in code.py (it keeps running when this tab isn't built), and
+    code.py calls show() once a second."""
+
+    def __init__(self, name):
+        super().__init__(name)
+        self.time_label = self.state_label = None  # made by resize()
+
+    def resize(self, width, height):
+        super().resize(width, height)
+        self.time_label = text("0:00", LARGE, WHITE, (0.5, 0.5), (width // 2, height // 2 + 6))
+        self.state_label = text("Tap to set", SMALL, GREY, (0.5, 1.0), (width // 2, height - 20))
+        self.append(self.time_label)
+        self.append(self.state_label)
+
+    def show(self, seconds_left, state):
+        """state is "idle", "running", "paused" or "ringing"."""
+        if state == "ringing":
+            self.time_label.text, self.time_label.color = "Done!", ORANGE
+        else:
+            self.time_label.text = timer_text(seconds_left)
+            self.time_label.color = WHITE if state == "running" else GREY
+        self.state_label.text = {"idle": "Tap to set", "running": "Running",
+                                 "paused": "Paused", "ringing": "Tap to stop"}[state]
+
 class LiveTile(Tile):
     """Live video from the camera (or "No camera found" if there isn't one).
     Tap the tile to cycle the exposure."""

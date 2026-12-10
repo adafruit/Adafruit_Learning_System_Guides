@@ -235,6 +235,12 @@
           "title": "Kitchen Light",
           "at": [2, 1],
           "feed": "rpi-pico-w119800.ws-001"
+        },
+        {
+          "type": "timer",
+          "title": "Timer",
+          "at": [3, 0],
+          "size": [1, 2]
         }
       ]
     },
