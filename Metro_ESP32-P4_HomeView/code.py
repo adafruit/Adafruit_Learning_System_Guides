@@ -1809,6 +1809,8 @@ def timer_tick():
     """Every pass of the main loop: ring when due, stop ringing after a while,
     and redraw the tiles and sheet when the shown second changes."""
     global timer_shown  # pylint: disable=global-statement
+    if timer_state == "idle" and timer_shown is not None and timer_shown[1] == "idle":
+        return                               # nothing to check or redraw
     if timer_state == "running" and time.monotonic_ns() >= timer_end_ns:
         timer_ring()
     elif timer_state == "ringing" and time.monotonic() - timer_rang_at > TIMER_RING_SECONDS:
@@ -2512,6 +2514,8 @@ def on_release(the_start, end, the_held, the_dragging, the_samples):
     position decides taps. An open sheet gets first say."""
     if the_held and hasattr(the_held[0], "highlight"):
         the_held[0].highlight(False)
+    if sheet is not touch_sheet:   # a sheet opened mid-touch (the timer ringing)
+        return
     vx, vy = release_velocity(the_samples)
     dx, dy = end[0] - the_start[0], end[1] - the_start[1]
     tap = abs(dx) < TAP_PX and abs(dy) < TAP_PX
@@ -2573,6 +2577,7 @@ show_built_tab(0)
 gc.collect()
 print("Ready. Free memory:", gc.mem_free())
 start = last = held = None
+touch_sheet = None   # the sheet open when the finger touched down
 dragging = False
 samples = []      # (t, x, y) of recent touch points, for release velocity
 shown_minute = None
@@ -2607,6 +2612,7 @@ while True:
             samples.pop(0)
         if start is None:  # finger just touched down
             start = last
+            touch_sheet = sheet
             if focus is not None:
                 set_focus(None)
             if sheet is not None:
