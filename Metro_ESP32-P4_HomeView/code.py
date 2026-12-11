@@ -190,7 +190,10 @@ class GradientBands(displayio.Group):
 
 
 # Settings changed on the hub (the background colors) are kept on the microSD
-# card, since CIRCUITPY is read-only to code while USB is connected.
+# card, since CIRCUITPY is read-only to code while USB is connected. The card
+# is mounted first so they can be read.
+hub_sd.SD_FREQUENCY = config.get("sd_frequency", 25_000_000)   # lower it if the card drops out
+sd_error = mount_sd()
 PREFS_FILE = "/sd/hub_settings.json"
 prefs = {}
 try:
@@ -305,8 +308,6 @@ tab_bar = TabBar()
 last_room = ROOM_TABS[0] if ROOM_TABS else None   # where a tap on Rooms goes
 
 # ---------- Metro extras: microSD, NeoPixel ring, I2S amp, USB keyboard + microphone ----------
-hub_sd.SD_FREQUENCY = config.get("sd_frequency", 25_000_000)   # lower it if the card drops out
-sd_error = mount_sd()
 SLIDE_FOLDERS = tuple(SLIDES.get("folders", ("/sd/slideshow",)))
 images = [] if sd_error else find_images(SLIDE_FOLDERS)
 MUSIC_FOLDER = MUSIC.get("folder", "/sd/music")
