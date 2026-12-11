@@ -47,13 +47,13 @@ pointer_pal.make_transparent(0)
 # compass image is a jpeg
 decoder = JpegDecoder()
 width, height = decoder.open("/compass.jpg")
-bitmap_compass = displayio.Bitmap(width, height, 20)
+bitmap_compass = displayio.Bitmap(width, height, 65536)
 palette_compass = displayio.ColorConverter(input_colorspace = displayio.Colorspace.RGB565_SWAPPED)
 decoder.decode(bitmap_compass)
 # blank bitmap for rotozoom
 compass_blank = displayio.Bitmap(width, height, 1)
 # carrier bitmap for compass for rotozoom
-compass_scribble = displayio.Bitmap(width, height, 20)
+compass_scribble = displayio.Bitmap(width, height, 65536)
 tile_grid = displayio.TileGrid(compass_scribble, pixel_shader=palette_compass)
 # only tilegrid is added to group
 group.append(tile_grid)
