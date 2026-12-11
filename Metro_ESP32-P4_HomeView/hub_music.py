@@ -38,6 +38,7 @@ BUTTON, BUTTON_ON = 0x3A3A3C, BLUE
 ROW_HIGHLIGHT = 0x2C2C2E
 MAX_LEVEL = 0.5          # mixer level at 100% volume
 VIS_SIZE = 512           # samples per meter reading from the tap
+CLICK_LEVEL = 0.6        # the tap-sound voice's level for clicks
 MIXER_BUFFER = 32768     # bytes; ~185 ms of 44.1 kHz stereo per buffer
 
 # ---------- EQ (Liz's Winamp code) ----------
@@ -247,19 +248,27 @@ def mmss(seconds):
     return f"{seconds // 60}:{seconds % 60:02d}"
 
 
+CHIME_NOTES = ((1318.5, 0.0), (1046.5, 0.45))   # E6 then C6: (Hz, start in seconds)
+CHIME_SECONDS = 2.0                               # loop length, most of it silence
+
+
 def alarm_sample(fmt):
-    """The kitchen timer's alarm in the mixer's format: two 120 ms beeps at 880 Hz,
-    80 ms apart, then a pause, 0.7 s in all so it repeats when looped. Edges fade
-    over 5 ms so the beeps don't click."""
+    """The kitchen timer's alarm in the mixer's format: a soft two-note chime
+    (E6, C6) like a doorbell, each note ringing out over half a second with a
+    touch of its octave for a bell-like tone, then quiet until the loop repeats
+    two seconds later. A 5 ms attack keeps the start from clicking."""
     rate, channels = fmt
-    beep, fade = rate * 120 // 1000, rate * 5 // 1000
-    buf = array.array("h", bytes(2 * channels * (rate * 700 // 1000)))
-    for i in range(beep):
-        edge = min(1.0, i / fade, (beep - i) / fade)
-        value = int(12000 * edge * math.sin(2 * math.pi * 880 * i / rate))
-        for start in (0, rate * 200 // 1000):           # the second beep
+    note_len, attack = int(rate * 0.55), rate * 5 // 1000
+    buf = array.array("h", bytes(2 * channels * int(rate * CHIME_SECONDS)))
+    for hz, start in CHIME_NOTES:
+        first = int(rate * start)
+        for i in range(note_len):
+            t = i / rate
+            envelope = min(1.0, i / attack) * math.exp(-t * 6)     # ring out, fading
+            value = int(9000 * envelope * (math.sin(2 * math.pi * hz * t)
+                                           + 0.3 * math.sin(2 * math.pi * 2 * hz * t)))
             for channel in range(channels):
-                buf[(start + i) * channels + channel] = value
+                buf[(first + i) * channels + channel] += value
     return audiocore.RawSample(buf, sample_rate=rate, channel_count=channels)
 
 
@@ -286,6 +295,8 @@ class Player:
         self.click_sample = None
         self.alarm_sample = None
         self.alarm_on = False     # the kitchen timer is ringing
+        self.alarm_volume = 0.7   # 0 to 1; the Timer sheet's slider
+        self.chime_until = 0      # when a preview chime ends
         self.click_sounds = click_sounds
         self.analyzer = None
         self.tracks = []          # paths
@@ -332,7 +343,7 @@ class Player:
                 buf[i * fmt[1] + channel] = value
         self.click_sample = audiocore.RawSample(buf, sample_rate=fmt[0], channel_count=fmt[1])
         self.alarm_sample = alarm_sample(fmt)
-        self.mixer.voice[1].level = 0.6
+        self.mixer.voice[1].level = CLICK_LEVEL
         self.effect.play(self.mixer)
         self.audio.play(self.effect)      # the mixer plays silence until a voice has sound
         self.apply_volume()
@@ -348,9 +359,25 @@ class Player:
         if self.mixer is None:
             return
         if on:
+            self.mixer.voice[1].level = self.alarm_volume
             self.mixer.voice[1].play(self.alarm_sample, loop=True)
         else:
             self.mixer.voice[1].stop()
+            self.mixer.voice[1].level = CLICK_LEVEL
+
+    def set_alarm_volume(self, volume):
+        """The chime's level, applied at once if it's ringing."""
+        self.alarm_volume = max(0.0, min(1.0, volume))
+        if self.alarm_on and self.mixer is not None:
+            self.mixer.voice[1].level = self.alarm_volume
+
+    def chime_once(self):
+        """One chime at the current alarm volume (a preview from the slider)."""
+        if self.mixer is None or self.alarm_on:
+            return
+        self.mixer.voice[1].level = self.alarm_volume
+        self.mixer.voice[1].play(self.alarm_sample)
+        self.chime_until = time.monotonic() + CHIME_SECONDS
 
     def apply_volume(self):
         if self.mixer is not None:
@@ -525,6 +552,10 @@ class Player:
     def tick(self):
         """Call often from the main loop: elapsed time, end of track, one header read."""
         now = time.monotonic()
+        if self.chime_until and now >= self.chime_until:     # a preview chime has ended
+            self.chime_until = 0
+            if not self.alarm_on and self.mixer is not None:
+                self.mixer.voice[1].level = CLICK_LEVEL
         if self.state == "play":
             self.elapsed += now - self.last_tick
             if not self.tap.playing:  # the file has finished (a tap plays silence after)

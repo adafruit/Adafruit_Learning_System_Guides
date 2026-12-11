@@ -90,7 +90,7 @@ MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun",
 MONTH_NAMES = ("January", "February", "March", "April", "May", "June", "July",
                "August", "September", "October", "November", "December")
 
-BUILD = "2026-11-27a"   # printed at boot so you can tell which code.py is running
+BUILD = "2026-12-10c"   # printed at boot so you can tell which code.py is running
 print("Home Hub", BUILD)
 with open(CONFIG_FILE) as config_file:
     config = json.load(config_file)
@@ -219,6 +219,7 @@ def save_prefs():
 
 
 DEFAULT_BACKGROUND = [parse_color(color) for color in config["background"]]
+ALARM_VOLUME = prefs.get("alarm_volume", 0.7)   # the timer chime's level, set on its sheet
 background = GradientBands(W, H, *prefs.get("background", DEFAULT_BACKGROUND))
 title_box = RoundRect(MARGIN, 10, HEADER_BOX_W, 100, 28, fill=TILE_COLOR)
 clock_box = RoundRect(W - MARGIN - HEADER_BOX_W, 10, HEADER_BOX_W, 100, 28, fill=TILE_COLOR)
@@ -345,6 +346,7 @@ ring.gauge_source = GAUGE_SOURCES[0]["label"]
 
 player = Player(*I2S_PINS, click_sounds=MUSIC.get("tap_sounds", True))
 player.volume = MUSIC.get("volume", 0.6)
+player.alarm_volume = ALARM_VOLUME
 player.apply_volume()
 player.scan(mp3s)
 
@@ -479,6 +481,8 @@ def build_page(name):
     timer_tiles[:] = [tile for tile in all_tiles if isinstance(tile, TimerTile)]
     for tile in timer_tiles:
         tile.show(timer_seconds_left(), timer_state)
+    for tile in clock_tiles:
+        tile.show_timer(timer_seconds_left(), timer_state)
     # Fill the new tiles from what's already known
     for feed, receivers in listeners.items():
         if feed in latest:
@@ -1814,6 +1818,8 @@ def timer_tick():
     timer_shown = shown
     for tile in timer_tiles:
         tile.show(timer_seconds_left(), timer_state)
+    for tile in clock_tiles:                 # the Home clock shows the countdown too
+        tile.show_timer(timer_seconds_left(), timer_state)
     if timer_sheet is not None and sheet is timer_sheet:
         timer_sheet.refresh()
 
@@ -1864,7 +1870,33 @@ class TimerSheet(displayio.Group):
                 self.append(box)
                 self.append(label_text)
                 self.boxes.append((box, label_text, action, (x, y, w, 100)))
+        # Alarm volume, under the buttons: the chime plays once when the finger lifts
+        self.vol_y = HEADER_H + 420
+        self.vol_left, self.vol_right = left + 18, W - MARGIN - 18
+        self.append(text("Alarm volume", SMALL, GREY, (0, 0), (left, self.vol_y - 50)))
+        self.append(RoundRect(left, self.vol_y - 8, row_width, 16, 8, fill=TRACK))
+        self.vol_color = displayio.Palette(1)
+        self.vol_color[0] = ORANGE
+        self.vol_fill = vectorio.Rectangle(pixel_shader=self.vol_color, width=1, height=16,
+                                           x=left, y=self.vol_y - 8)
+        self.append(self.vol_fill)
+        self.vol_knob = circle(18, self.vol_left, self.vol_y, WHITE)
+        self.append(self.vol_knob)
+        self.vol_dragging = False
+        self.show_volume()
         self.refresh()
+
+    def show_volume(self):
+        self.vol_knob.x = self.vol_left + round((self.vol_right - self.vol_left) * player.alarm_volume)
+        self.vol_fill.width = max(1, self.vol_knob.x - (self.vol_left - 18))
+
+    def on_volume(self, point):
+        return abs(point[1] - self.vol_y) < 40 and point[0] >= self.vol_left - 30
+
+    def set_volume(self, point):
+        level = (point[0] - self.vol_left) / (self.vol_right - self.vol_left)
+        player.set_alarm_volume(level)
+        self.show_volume()
 
     def show_minutes(self, seconds, color):
         """Fill the dial to seconds (of an hour) and put the knob at its end."""
@@ -1901,7 +1933,11 @@ class TimerSheet(displayio.Group):
         return round(angle / 270 * 60)
 
     def press(self, point):
-        """A finger down on the dial makes the touch a drag."""
+        """A finger down on the dial, or on the volume slider, makes the touch a drag."""
+        self.vol_dragging = self.on_volume(point)
+        if self.vol_dragging:
+            self.set_volume(point)
+            return True
         minutes = None if timer_state == "ringing" else self.minutes_at(point)
         self.dragging = minutes is not None
         if self.dragging:
@@ -1910,12 +1946,23 @@ class TimerSheet(displayio.Group):
         return self.dragging
 
     def drag(self, point):
+        if self.vol_dragging:
+            self.set_volume(point)
+            return
         minutes = self.minutes_at(point)
         if minutes is not None and minutes != self.minutes:
             self.minutes = minutes
             self.refresh()
 
     def release(self, point):
+        if self.vol_dragging:
+            self.vol_dragging = False
+            self.set_volume(point)
+            prefs["alarm_volume"] = round(player.alarm_volume, 2)
+            save_prefs()
+            player.chime_once()              # hear the new level
+            print(f"Timer: alarm volume {round(player.alarm_volume * 100)}%")
+            return
         self.drag(point)
         self.dragging = False
         if self.minutes:
