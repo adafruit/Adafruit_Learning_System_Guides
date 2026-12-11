@@ -40,6 +40,7 @@ ROW_HIGHLIGHT = 0x2C2C2E
 MAX_LEVEL = 0.5          # mixer level at 100% volume
 VIS_SIZE = 512           # samples per meter reading from the tap
 CLICK_LEVEL = 0.6        # the tap-sound voice's level for clicks
+MIN_ALARM_VOLUME = 0.1   # the timer alarm can't be turned down to silent
 MIXER_BUFFER = 32768     # bytes; ~185 ms of 44.1 kHz stereo per buffer
 
 # ---------- EQ (Liz's Winamp code) ----------
@@ -296,7 +297,7 @@ class Player:
         self.click_sample = None
         self.alarm_sample = None
         self.alarm_on = False     # the kitchen timer is ringing
-        self.alarm_volume = 0.7   # 0 to 1; the Timer sheet's slider
+        self.alarm_volume = 0.7   # 0.1 to 1; the Timer sheet's slider
         self.chime_until = 0      # when a preview chime ends
         self.click_sounds = click_sounds
         self.analyzer = None
@@ -369,7 +370,7 @@ class Player:
 
     def set_alarm_volume(self, volume):
         """The chime's level, applied at once if it's ringing."""
-        self.alarm_volume = max(0.0, min(1.0, volume))
+        self.alarm_volume = max(MIN_ALARM_VOLUME, min(1.0, volume))
         if self.alarm_on and self.mixer is not None:
             self.mixer.voice[1].level = self.alarm_volume
 

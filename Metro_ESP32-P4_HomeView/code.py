@@ -347,7 +347,7 @@ ring.gauge_source = GAUGE_SOURCES[0]["label"]
 
 player = Player(*I2S_PINS, click_sounds=MUSIC.get("tap_sounds", True))
 player.volume = MUSIC.get("volume", 0.6)
-player.alarm_volume = ALARM_VOLUME
+player.set_alarm_volume(ALARM_VOLUME)
 player.apply_volume()
 player.scan(mp3s)
 
