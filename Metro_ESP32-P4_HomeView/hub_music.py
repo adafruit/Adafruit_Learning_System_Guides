@@ -2,6 +2,7 @@
 #
 # SPDX-License-Identifier: MIT
 # pylint: disable=attribute-defined-outside-init,too-many-branches,too-many-locals,too-many-statements
+# pylint: disable=too-many-public-methods
 """The music player for the Home Hub: MP3s from the microSD card through the I2S
 amp, with a 10-band EQ and a meter. The audio chain, the EQ planning and the
 MP3 header reader are from Liz's Winamp code (reference/winamp/code.py):

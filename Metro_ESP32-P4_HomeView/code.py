@@ -1888,7 +1888,8 @@ class TimerSheet(displayio.Group):
         self.refresh()
 
     def show_volume(self):
-        self.vol_knob.x = self.vol_left + round((self.vol_right - self.vol_left) * player.alarm_volume)
+        span = self.vol_right - self.vol_left
+        self.vol_knob.x = self.vol_left + round(span * player.alarm_volume)
         self.vol_fill.width = max(1, self.vol_knob.x - (self.vol_left - 18))
 
     def on_volume(self, point):

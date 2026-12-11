@@ -700,7 +700,8 @@ class ClockTile(Tile):
         self.append(self.hands)
         # While the kitchen timer runs, the countdown takes the hands' place
         self.countdown = text("", LARGE, WHITE, (0.5, 0.5), (cx, cy - 16))
-        self.countdown_state = text("", SMALL, GREY, (0.5, 0.5), (cx, cy + r - 64))  # clear of the 6 o'clock mark
+        # cy + r - 64 keeps it clear of the 6 o'clock mark
+        self.countdown_state = text("", SMALL, GREY, (0.5, 0.5), (cx, cy + r - 64))
         self.countdown.hidden = self.countdown_state.hidden = True
         self.append(self.countdown)
         self.append(self.countdown_state)
