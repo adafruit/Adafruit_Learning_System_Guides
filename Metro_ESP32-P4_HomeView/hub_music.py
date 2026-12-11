@@ -350,6 +350,7 @@ class Player:
         self.apply_volume()
         self.apply_eq()
         if self.alarm_on:                 # a rebuild (a new track's format) cut it off
+            self.mixer.voice[1].level = self.alarm_volume
             self.mixer.voice[1].play(self.alarm_sample, loop=True)
         print("Audio: %d Hz, %d channel(s)" % fmt)
 

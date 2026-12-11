@@ -1936,7 +1936,8 @@ class TimerSheet(displayio.Group):
 
     def press(self, point):
         """A finger down on the dial, or on the volume slider, makes the touch a drag."""
-        self.vol_dragging = self.on_volume(point)
+        # while ringing, any touch is a tap that stops it
+        self.vol_dragging = timer_state != "ringing" and self.on_volume(point)
         if self.vol_dragging:
             self.set_volume(point)
             return True
