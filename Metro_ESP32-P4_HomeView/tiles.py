@@ -698,12 +698,40 @@ class ClockTile(Tile):
         self.hands.append(self.minute_hand)
         self.hands.append(circle(7, cx, cy, ORANGE))  # center cap
         self.append(self.hands)
+        # While the kitchen timer runs, the countdown takes the hands' place
+        self.countdown = text("", LARGE, WHITE, (0.5, 0.5), (cx, cy - 16))
+        # cy + r - 64 keeps it clear of the 6 o'clock mark
+        self.countdown_state = text("", SMALL, GREY, (0.5, 0.5), (cx, cy + r - 64))
+        self.countdown.hidden = self.countdown_state.hidden = True
+        self.append(self.countdown)
+        self.append(self.countdown_state)
+        self.timer_showing = False
+        self.synced = False   # the hands stay hidden until the clock has been set
+
+    def show_timer(self, seconds_left, state):
+        """The kitchen timer on the clock face: the time left while it runs, "Done!"
+        while it rings, and the clock again once it's idle."""
+        showing = state != "idle"
+        if showing != self.timer_showing:
+            self.timer_showing = showing
+            self.hands.hidden = showing or not self.synced
+            self.countdown.hidden = self.countdown_state.hidden = not showing
+        if not showing:
+            return
+        if state == "ringing":
+            self.countdown.text, self.countdown.color = "Done!", ORANGE
+        else:
+            self.countdown.text = timer_text(seconds_left)
+            self.countdown.color = WHITE if state == "running" else GREY
+        self.countdown_state.text = {"running": "Timer", "paused": "Paused",
+                                     "ringing": "Tap to stop"}[state]
 
     def set_time(self, now):
         minutes = now.tm_hour % 12 * 60 + now.tm_min  # minutes since 12 o'clock
         self.hour_hand.points = spoke(minutes / 2, -12, self.r * 0.5, 9)  # 360° per 720 min
         self.minute_hand.points = spoke(now.tm_min * 6, -12, self.r * 0.8, 5)
-        self.hands.hidden = False
+        self.synced = True
+        self.hands.hidden = self.timer_showing   # stay hidden while the countdown shows
 
 
 def timer_text(seconds):

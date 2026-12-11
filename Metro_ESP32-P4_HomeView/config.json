@@ -41,7 +41,7 @@
         {
           "type": "clock",
           "at": [2, 0],
-          "tap": "calendar"
+          "tap": "timer"
         },
         {
           "type": "moon",
