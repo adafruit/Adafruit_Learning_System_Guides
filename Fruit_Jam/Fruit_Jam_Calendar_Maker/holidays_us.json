@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "region": "US",
+  "holidays": [
+    {"name": "New Year's Day", "category": "federal", "rule": {"month": 1, "day": 1}, "observed": true},
+    {"name": "Martin Luther King Jr. Day", "category": "federal", "rule": {"month": 1, "day": 1, "weekday": "MO(+3)"}, "since": 1986},
+    {"name": "Washington's Birthday", "category": "federal", "rule": {"month": 2, "day": 1, "weekday": "MO(+3)"}},
+    {"name": "Memorial Day", "category": "federal", "rule": {"month": 5, "day": 31, "weekday": "MO(-1)"}},
+    {"name": "Juneteenth", "category": "federal", "rule": {"month": 6, "day": 19}, "observed": true, "since": 2021},
+    {"name": "Independence Day", "category": "federal", "rule": {"month": 7, "day": 4}, "observed": true},
+    {"name": "Labor Day", "category": "federal", "rule": {"month": 9, "day": 1, "weekday": "MO(+1)"}},
+    {"name": "Indigenous Peoples' Day", "category": "federal", "rule": {"month": 10, "day": 1, "weekday": "MO(+2)"}},
+    {"name": "Veterans Day", "category": "federal", "rule": {"month": 11, "day": 11}, "observed": true},
+    {"name": "Thanksgiving", "category": "federal", "rule": {"month": 11, "day": 1, "weekday": "TH(+4)"}},
+    {"name": "Christmas Day", "category": "federal", "rule": {"month": 12, "day": 25}, "observed": true},
+
+    {"name": "Groundhog Day", "category": "observance", "rule": {"month": 2, "day": 2}},
+    {"name": "Valentine's Day", "category": "observance", "rule": {"month": 2, "day": 14}},
+    {"name": "Daylight saving time starts", "category": "observance", "rule": {"month": 3, "day": 1, "weekday": "SU(+2)"}, "since": 2007},
+    {"name": "St. Patrick's Day", "category": "observance", "rule": {"month": 3, "day": 17}},
+    {"name": "Easter", "category": "observance", "easter": 0},
+    {"name": "Earth Day", "category": "observance", "rule": {"month": 4, "day": 22}, "since": 1970},
+    {"name": "Mother's Day", "category": "observance", "rule": {"month": 5, "day": 1, "weekday": "SU(+2)"}},
+    {"name": "Father's Day", "category": "observance", "rule": {"month": 6, "day": 1, "weekday": "SU(+3)"}},
+    {"name": "Halloween", "category": "observance", "rule": {"month": 10, "day": 31}},
+    {"name": "Daylight saving time ends", "category": "observance", "rule": {"month": 11, "day": 1, "weekday": "SU(+1)"}, "since": 2007},
+    {"name": "Election Day", "category": "observance", "rule": {"month": 11, "day": 2, "weekday": "TU(+1)"}, "years": "even"},
+    {"name": "Christmas Eve", "category": "observance", "rule": {"month": 12, "day": 24}},
+    {"name": "New Year's Eve", "category": "observance", "rule": {"month": 12, "day": 31}},
+
+    {"name": "Pi Day", "category": "fun", "rule": {"month": 3, "day": 14}},
+    {"name": "May the 4th", "category": "fun", "rule": {"month": 5, "day": 4}}
+  ]
+}
