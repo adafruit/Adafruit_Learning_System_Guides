@@ -13,6 +13,7 @@
 #define RGB_H 480
 #define EYE_SCALE 2
 
+
 // 2.1" round display
 Arduino_XCA9554SWSPI expander(PCA_TFT_RESET, PCA_TFT_CS, PCA_TFT_SCK,
                               PCA_TFT_MOSI, &Wire, 0x3F);
