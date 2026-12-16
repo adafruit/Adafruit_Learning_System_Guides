@@ -32,26 +32,26 @@ received_code = bytearray(4)
 
 # Make a list of lists with the IR code expected and our keypress out's
 infrared_to_key = (
-    ([255, 2, 191, 64], (Keycode.LEFT_CONTROL, Keycode.UP_ARROW)),  # Vol+
-    ([255, 2, 255, 0],  (Keycode.LEFT_CONTROL, Keycode.DOWN_ARROW)), # Vol-
-    ([255, 2, 127, 128],(Keycode.SPACE,)),
-    ([255, 2, 111, 144],(Keycode.ENTER,)),        # Enter / Save
-    ([255, 2, 143, 112],(Keycode.DELETE,)),       # Backwards arrow
-    ([255, 2, 159, 96], (Keycode.ESCAPE,)),       # Setup
-    ([255, 2, 79, 176], (Keycode.DOWN_ARROW,)),
-    ([255, 2, 239, 16], (Keycode.LEFT_ARROW,)),
-    ([255, 2, 95, 160], (Keycode.UP_ARROW,)),
-    ([255, 2, 175, 80], (Keycode.RIGHT_ARROW,)),
-    ([255, 2, 207, 48], (Keycode.ZERO,)),
-    ([255, 2, 247, 8],  (Keycode.ONE,)),
-    ([255, 2, 119, 136],(Keycode.TWO,)),
-    ([255, 2, 183, 72], (Keycode.THREE,)),
-    ([255, 2, 215, 40], (Keycode.FOUR,)),
-    ([255, 2, 87, 168], (Keycode.FIVE,)),
-    ([255, 2, 151, 104],(Keycode.SIX,)),
-    ([255, 2, 231, 24], (Keycode.SEVEN,)),
-    ([255, 2, 103, 152],(Keycode.EIGHT,)),
-    ([255, 2, 167, 88], (Keycode.NINE,)),
+    ([0, 253, 64, 191], (Keycode.LEFT_CONTROL, Keycode.UP_ARROW)),  # Vol+
+    ([0, 253, 0, 255],  (Keycode.LEFT_CONTROL, Keycode.DOWN_ARROW)), # Vol-
+    ([0, 253, 128, 127],(Keycode.SPACE,)),
+    ([0, 253, 144, 111],(Keycode.ENTER,)),        # Enter / Save
+    ([0, 253, 112, 143],(Keycode.DELETE,)),       # Backwards arrow
+    ([0, 253, 96, 159], (Keycode.ESCAPE,)),       # Setup
+    ([0, 253, 176, 79], (Keycode.DOWN_ARROW,)),
+    ([0, 253, 16, 239], (Keycode.LEFT_ARROW,)),
+    ([0, 253, 160, 95], (Keycode.UP_ARROW,)),
+    ([0, 253, 80, 175], (Keycode.RIGHT_ARROW,)),
+    ([0, 253, 48, 207], (Keycode.ZERO,)),
+    ([0, 253, 8, 247],  (Keycode.ONE,)),
+    ([0, 253, 136, 119],(Keycode.TWO,)),
+    ([0, 253, 72, 183], (Keycode.THREE,)),
+    ([0, 253, 40, 215], (Keycode.FOUR,)),
+    ([0, 253, 168, 87], (Keycode.FIVE,)),
+    ([0, 253, 104, 151],(Keycode.SIX,)),
+    ([0, 253, 24, 231], (Keycode.SEVEN,)),
+    ([0, 253, 152, 103],(Keycode.EIGHT,)),
+    ([0, 253, 88, 167], (Keycode.NINE,)),
 
 )
 
