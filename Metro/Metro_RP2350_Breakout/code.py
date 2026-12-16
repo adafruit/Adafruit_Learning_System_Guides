@@ -23,7 +23,9 @@ import framebufferio
 import neopixel
 import pwmio
 
-displayio.release_displays()  # Ensure there are no active displays
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 # Initialize status LED
 leds = neopixel.NeoPixel(board.NEOPIXEL, 1, brightness=0.4)
@@ -127,6 +129,8 @@ except ValueError as e:
     leds.fill((255, 0, 0))  # Error status: red
     sys.exit(e)
 display = framebufferio.FramebufferDisplay(fb)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 # Game constants
 PADDLE_WIDTH = 40

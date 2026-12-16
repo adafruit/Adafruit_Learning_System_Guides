@@ -12,6 +12,7 @@ import board
 import displayio
 import framebufferio
 import sharpdisplay
+import supervisor
 
 ## When making several changes, this ensures they aren't shown partially
 ## completed (except for the time to actually update the display)
@@ -154,12 +155,14 @@ def sample(population, k):
         population[j] = population[-1]
         population.pop()
 
-# Initialize the display, cleaning up after a display from the previous run
-# if necessary
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 bus = board.SPI()
 framebuffer = sharpdisplay.SharpMemoryFramebuffer(bus, board.D6, 400, 240)
 display = framebufferio.FramebufferDisplay(framebuffer, auto_refresh = True)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 # Load our font
 font = bitmap_font.load_font("/GothamBlack-54.bdf")

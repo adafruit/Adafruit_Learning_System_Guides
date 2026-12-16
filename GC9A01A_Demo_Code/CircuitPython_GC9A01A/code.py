@@ -5,6 +5,7 @@
 import time
 import board
 import displayio
+import supervisor
 import terminalio
 from adafruit_display_text.bitmap_label import Label
 import adafruit_imageload
@@ -17,10 +18,14 @@ tft_cs = board.D5
 tft_dc = board.D6
 tft_reset = board.D9
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 display_bus = FourWire(spi, command=tft_dc, chip_select=tft_cs, reset=tft_reset)
 display = GC9A01A(display_bus, width=240, height=240)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 # --- Default Shapes/Text Demo ---
 main_group = displayio.Group()

@@ -7,6 +7,7 @@ import time
 import board
 import busio
 import displayio
+import supervisor
 import framebufferio
 import is31fl3741
 from adafruit_is31fl3741.led_glasses_map import glassesmatrix_ledmap
@@ -22,8 +23,9 @@ MESSAGES = (
 
 TEXT_COLOR = (220, 210, 0) # Yellow
 
-# Remove any existing displays
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 # Initialize the LED Glasses
 #
@@ -38,6 +40,8 @@ is31_framebuffer = is31fl3741.IS31FL3741_FrameBuffer(
     is31, 54, 15, glassesmatrix_ledmap, scale=True, gamma=True
 )
 display = framebufferio.FramebufferDisplay(is31_framebuffer, auto_refresh=True)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 # Dim the display. Full brightness is BRIGHT
 is31_framebuffer.brightness = 0.2

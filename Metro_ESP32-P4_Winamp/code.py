@@ -16,6 +16,7 @@ import audiomixer
 import audiomp3
 import audiotap
 import displayio
+import supervisor
 import sdioio
 import storage
 import synthio
@@ -28,7 +29,9 @@ from ulab.utils import spectrogram
 
 from winamp_skin import Skin, MainWindow, EqWindow, PlaylistWindow, EQ_SLIDERS, mmss
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 # display setup
 i2c = board.I2C()
@@ -38,6 +41,8 @@ bus = mipidsi.Bus(
 )
 panel = adafruit_ili9881.RaspberryPiTouchDisplay2(bus, i2c, color_depth=16)
 display = framebufferio.FramebufferDisplay(panel)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 display.auto_refresh = False
 ts = adafruit_gt911.GT911(i2c)
 W, H = display.width, display.height

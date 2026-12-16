@@ -23,9 +23,12 @@ import board
 import displayio
 import framebufferio
 import rgbmatrix
+import supervisor
 import ulab
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 class Reshader:
     '''reshader fades the image to mimic brightness control'''
@@ -121,6 +124,8 @@ matrix = rgbmatrix.RGBMatrix(
     addr_pins=[board.A5, board.A4, board.A3, board.A2],
     clock_pin=board.D13, latch_pin=board.D0, output_enable_pin=board.D1)
 display = framebufferio.FramebufferDisplay(matrix, auto_refresh=False)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 # Image playlist - set to run randomly. Set pulse from 0 to .5
 while True:

@@ -8,6 +8,7 @@ import digitalio
 from rainbowio import colorwheel
 import keypad
 import displayio
+import supervisor
 import i2cdisplaybus
 import busio
 import adafruit_seesaw.seesaw
@@ -45,7 +46,9 @@ cc_values = [
     {'cc_val': (0, 1), 'cc_message': (51), 'cc_name': "MIDI Clock Ignore"}
     ]
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 oled_reset = board.D13
 
@@ -53,6 +56,8 @@ i2c = board.STEMMA_I2C()
 # STEMMA OLED setup
 display_bus = i2cdisplaybus.I2CDisplayBus(i2c, device_address=0x3D, reset=oled_reset)
 display = adafruit_displayio_ssd1306.SSD1306(display_bus, width=128, height=64)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 splash = displayio.Group()
 display.root_group = splash

@@ -15,7 +15,9 @@ from adafruit_st7789 import ST7789
 from adafruit_bitmap_font import bitmap_font
 from adafruit_tmc2209 import TMC2209
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 RAILS = 520 # length of rails in mm
 microsteps = 128
@@ -39,6 +41,8 @@ tft_dc = board.D8
 display_bus = FourWire(spi, command=tft_dc, chip_select=tft_cs, reset=board.D9)
 
 display = ST7789(display_bus, width=240, height=240, rowstart=80, auto_refresh=False)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 splash = displayio.Group()
 display.root_group = splash

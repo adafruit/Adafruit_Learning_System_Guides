@@ -16,11 +16,14 @@ import board
 import displayio
 import framebufferio
 import rgbmatrix
+import supervisor
 
 import logo
 import sand
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 # 64x64 panel, 1/32 scan, five address lines (MTX_ADDRA..E).
 WIDTH, HEIGHT = 64, 64
@@ -64,6 +67,8 @@ matrix = rgbmatrix.RGBMatrix(
     output_enable_pin=board.MTX_OE,
 )
 display = framebufferio.FramebufferDisplay(matrix, auto_refresh=False)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 # Bottom layer: the white logo alpha-blended onto the background, once. The
 # palette index is the logo's gray level, so the blend lives in the palette.

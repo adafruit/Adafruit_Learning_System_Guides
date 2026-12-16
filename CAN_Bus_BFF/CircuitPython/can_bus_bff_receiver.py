@@ -5,6 +5,7 @@ import time
 import board
 import terminalio
 import displayio
+import supervisor
 import i2cdisplaybus
 from digitalio import DigitalInOut
 from adafruit_mcp2515.canio import Message, RemoteTransmissionRequest
@@ -12,12 +13,16 @@ from adafruit_mcp2515 import MCP2515 as CAN
 import adafruit_displayio_ssd1306
 from adafruit_display_text import label
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 i2c = board.STEMMA_I2C()
 # STEMMA OLED setup
 display_bus = i2cdisplaybus.I2CDisplayBus(i2c, device_address=0x3D, reset=None)
 display = adafruit_displayio_ssd1306.SSD1306(display_bus, width=128, height=64)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 cs = DigitalInOut(board.A3)
 cs.switch_to_output()

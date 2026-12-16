@@ -8,6 +8,7 @@ import board
 import busio
 import digitalio
 import displayio
+import supervisor
 import framebufferio
 import is31fl3741
 from adafruit_is31fl3741.is31fl3741_PixelBuf import IS31FL3741_PixelBuf
@@ -95,8 +96,9 @@ def Score(text, color, ring_color, repeat):
             time.sleep(0.008) # adjust to change scrolling speed
 
 
-# Remove any existing displays
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 # Set up the top button used to trigger a special message when pressed
 switch_pin = digitalio.DigitalInOut(board.SWITCH)
@@ -117,6 +119,8 @@ is31_framebuffer = is31fl3741.IS31FL3741_FrameBuffer(
     is31, 54, 15, glassesmatrix_ledmap_no_ring, scale=True, gamma=True
 )
 display = framebufferio.FramebufferDisplay(is31_framebuffer, auto_refresh=True)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 # Set up the left and right eyelight rings
 # init is set to False as the IS31FL3741_FrameBuffer has already initialized the IS31FL3741 driver

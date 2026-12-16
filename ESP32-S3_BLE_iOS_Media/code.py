@@ -5,6 +5,7 @@ import time
 import gc
 import board
 import displayio
+import supervisor
 import fourwire
 import terminalio
 import adafruit_ble
@@ -17,7 +18,9 @@ import adafruit_hx8357
 import adafruit_tsc2007
 
 gc.collect()
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 small_font = bitmap_font.load_font("/Arial-16.bdf")
 
 # display
@@ -26,6 +29,8 @@ tft_cs = board.D9
 tft_dc = board.D10
 display_bus = fourwire.FourWire(spi, command=tft_dc, chip_select=tft_cs)
 display = adafruit_hx8357.HX8357(display_bus, width=480, height=320)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 # touch
 i2c = board.I2C()
 tsc = adafruit_tsc2007.TSC2007(i2c, invert_x=True, swap_xy=True)

@@ -15,6 +15,7 @@ from terminalio import FONT
 import board
 import busio
 import displayio
+import supervisor
 import fourwire
 import qrio
 import socketpool
@@ -44,12 +45,16 @@ if None in [ssid, password, aio_username, aio_key]:
 feed_name = "qrstring"
 
 print("Initializing display")
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 spi = busio.SPI(MOSI=board.LCD_MOSI, clock=board.LCD_CLK)
 display_bus = fourwire.FourWire(
     spi, command=board.LCD_D_C, chip_select=board.LCD_CS, reset=board.LCD_RST
 )
 display = ILI9341(display_bus, width=320, height=240, rotation=90)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 print("Initializing camera")
 bus = busio.I2C(scl=board.CAMERA_SIOC, sda=board.CAMERA_SIOD)

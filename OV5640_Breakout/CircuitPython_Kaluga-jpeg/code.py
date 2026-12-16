@@ -24,7 +24,7 @@ import struct
 
 import board
 import busio
-import displayio
+import supervisor
 import busdisplay
 import fourwire
 import espcamera
@@ -34,7 +34,9 @@ import sdcardio
 import storage
 
 print("Initializing display")
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 spi = busio.SPI(MOSI=board.LCD_MOSI, clock=board.LCD_CLK)
 display_bus = fourwire.FourWire(
     spi,
@@ -70,6 +72,8 @@ _INIT_SEQUENCE = (
 )
 
 display = busdisplay.BusDisplay(display_bus, _INIT_SEQUENCE, width=320, height=240)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 if espidf.get_reserved_psram() < 1047586:
     print("""Place the following line in CIRCUITPY/settings.toml, then hard-reset the board:

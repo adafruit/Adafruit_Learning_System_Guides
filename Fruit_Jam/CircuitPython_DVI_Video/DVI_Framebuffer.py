@@ -9,13 +9,16 @@ import sys
 import microcontroller
 import board
 import displayio
+import supervisor
 import terminalio
 import framebufferio
 import picodvi
 from adafruit_display_text import label
 
 # Initialize displayio
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 try:
     fb = picodvi.Framebuffer(640, 480, clk_dp=board.CKP, clk_dn=board.CKN,
                              red_dp=board.D0P, red_dn=board.D0N,
@@ -29,6 +32,8 @@ except ValueError as e:
     sys.exit(e)
 
 display = framebufferio.FramebufferDisplay(fb)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 display_group = displayio.Group()
 
 display.root_group = display_group

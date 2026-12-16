@@ -10,11 +10,14 @@ import audioio
 import audiomp3
 import board
 import displayio
+import supervisor
 import digitalio
 import framebufferio
 import rgbmatrix
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 matrix = rgbmatrix.RGBMatrix(
     width=64, height=32, bit_depth=4,
@@ -22,6 +25,8 @@ matrix = rgbmatrix.RGBMatrix(
     addr_pins=[board.A5, board.A4, board.A3, board.A2],
     clock_pin=board.D13, latch_pin=board.D0, output_enable_pin=board.D1)
 display = framebufferio.FramebufferDisplay(matrix, auto_refresh=False)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 # Each wheel can be in one of three states:
 STOPPED, RUNNING, BRAKING = range(3)

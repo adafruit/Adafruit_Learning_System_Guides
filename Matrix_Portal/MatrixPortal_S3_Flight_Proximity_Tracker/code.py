@@ -9,14 +9,15 @@ import wifi
 import terminalio
 import socketpool
 import adafruit_requests
-import displayio
+import supervisor
 import rgbmatrix
 import framebufferio
 import adafruit_display_text.label
 from displayio import OnDiskBitmap, TileGrid, Group
 
-# Release any existing displays
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 # --- Matrix Properties ---
 DISPLAY_WIDTH = 128
@@ -85,6 +86,8 @@ matrix = rgbmatrix.RGBMatrix(
 )
 
 display = framebufferio.FramebufferDisplay(matrix, auto_refresh=True)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 # --- Wi-Fi setup ---
 wifi.radio.connect(

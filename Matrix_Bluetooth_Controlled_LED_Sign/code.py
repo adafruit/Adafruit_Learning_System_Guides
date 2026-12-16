@@ -5,6 +5,7 @@
 import time
 import board
 import displayio
+import supervisor
 import framebufferio
 import rgbmatrix
 import terminalio
@@ -23,8 +24,9 @@ ble = BLERadio()
 uart_server = UARTService()
 advertisement = ProvideServicesAdvertisement(uart_server)
 
-# Release any previously allocated displays
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 matrix = rgbmatrix.RGBMatrix(
     width=64, height=32, bit_depth=1,
@@ -33,6 +35,8 @@ matrix = rgbmatrix.RGBMatrix(
     clock_pin=board.D12, latch_pin=board.RX, output_enable_pin=board.TX,
 )
 display = framebufferio.FramebufferDisplay(matrix, auto_refresh=True)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 main_group = displayio.Group()
 

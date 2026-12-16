@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 
 import board
-import displayio
+import supervisor
 import i2cdisplaybus
 import keypad
 import adafruit_displayio_sh1107
@@ -52,7 +52,9 @@ def lookup(layer, key_number):
         layer -= 1
     return None
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 # oled_reset = board.D9
 
 # Use for I2C
@@ -65,6 +67,8 @@ WIDTH = 128
 HEIGHT = 64
 
 display = adafruit_displayio_sh1107.SH1107(display_bus, width=WIDTH, height=HEIGHT, rotation=180)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 display.auto_refresh = False
 
 font = bitmap_font.load_font("/digit-16px.pcf")

@@ -9,8 +9,11 @@ import board
 import displayio
 import framebufferio
 import rgbmatrix
+import supervisor
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 # Conway's "Game of Life" is played on a grid with simple rules, based
 # on the number of filled neighbors each cell has and whether the cell itself
@@ -83,6 +86,8 @@ matrix = rgbmatrix.RGBMatrix(
     addr_pins=[board.A5, board.A4, board.A3, board.A2],
     clock_pin=board.D13, latch_pin=board.D0, output_enable_pin=board.D1)
 display = framebufferio.FramebufferDisplay(matrix, auto_refresh=False)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 SCALE = 1
 b1 = displayio.Bitmap(display.width//SCALE, display.height//SCALE, 2)
 b2 = displayio.Bitmap(display.width//SCALE, display.height//SCALE, 2)

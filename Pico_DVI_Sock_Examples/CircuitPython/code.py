@@ -8,6 +8,7 @@ import math
 from random import randint
 import time
 import displayio
+import supervisor
 import picodvi
 import board
 import framebufferio
@@ -23,7 +24,9 @@ from adafruit_display_shapes.triangle import Triangle
 from adafruit_display_shapes.line import Line
 
 # pin defs for DVI Sock
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 fb = picodvi.Framebuffer(320, 240,
 	clk_dp=board.GP14, clk_dn=board.GP15,
 	red_dp=board.GP12, red_dn=board.GP13,
@@ -31,6 +34,8 @@ fb = picodvi.Framebuffer(320, 240,
 	blue_dp=board.GP16, blue_dn=board.GP17,
 	color_depth=8)
 display = framebufferio.FramebufferDisplay(fb)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 bitmap = displayio.Bitmap(display.width, display.height, 3)
 

@@ -17,6 +17,7 @@ from adafruit_led_animation.animation.pulse import Pulse
 from adafruit_led_animation.color import RED, BLACK, GREEN
 import adafruit_display_text.label
 import displayio
+import supervisor
 import framebufferio
 import rgbmatrix
 import terminalio
@@ -30,7 +31,9 @@ pause_time = 30 # seconds
 # speed for scrolling the text on the matrix
 scroll_time = 0.1 # seconds
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 # enable external power pin
 # provides power to the external components
@@ -51,6 +54,8 @@ matrix = rgbmatrix.RGBMatrix(
     clock_pin=board.D13, latch_pin=board.D0, output_enable_pin=board.D1)
 
 display = framebufferio.FramebufferDisplay(matrix, auto_refresh=True)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 line1 = adafruit_display_text.label.Label(
     terminalio.FONT,

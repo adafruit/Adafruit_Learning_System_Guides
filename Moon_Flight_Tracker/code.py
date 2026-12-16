@@ -23,6 +23,7 @@ import microcontroller
 import board
 import busio
 import displayio
+import supervisor
 import terminalio
 import vectorio
 import dotclockframebuffer
@@ -122,7 +123,9 @@ LAT, LON = 40.72, -74.00  # replaced by geocode at boot
 # that bandwidth and cause horizontal jitter ("screen drift") — DISPLAY_FREQ
 # runs below the guide's 16 MHz to leave headroom. Raise it back toward
 # 16_000_000 if your unit is stable.
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 # Init sequence lives in tl021wvc02.py (keeps this module under
 # pylint's 1000-line cap and reusable by other Qualia projects).
@@ -151,6 +154,8 @@ _timings = {
 }
 _fb = dotclockframebuffer.DotClockFramebuffer(**dict(board.TFT_PINS), **_timings)
 display = FramebufferDisplay(_fb, auto_refresh=False)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 display.rotation = ROT
 root = displayio.Group()
 display.root_group = root

@@ -10,7 +10,7 @@ import random
 import time
 
 import board
-import displayio
+import supervisor
 import fourwire
 import picogame
 import adafruit_ili9341
@@ -55,11 +55,15 @@ LEVEL = (-9.25, -0.33, -1.32)
 SCREEN_X = (1, 1)
 SCREEN_Y = (0, -1)
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 spi_bus = fourwire.FourWire(
     board.SPI(), command=board.D9, chip_select=board.D10, baudrate=SPI_HZ
 )
 display = adafruit_ili9341.ILI9341(spi_bus, width=320, height=240)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 display.auto_refresh = False
 use_dma = False
 target = (

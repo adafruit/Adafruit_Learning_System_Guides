@@ -11,6 +11,7 @@ import board
 
 # Display imports
 import displayio
+import supervisor
 from adafruit_display_text import label
 from adafruit_display_shapes.circle import Circle
 from adafruit_display_shapes.line import Line
@@ -113,7 +114,9 @@ def disconnected(client, userdata, rc):  # pylint: disable=unused-argument
     print("Disconnected from Adafruit IO!")
 
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 
 def fade(warm_val, cool_val):
@@ -228,6 +231,8 @@ chip_select_pin = board.IO12
 framebuffer = sharpdisplay.SharpMemoryFramebuffer(bus, chip_select_pin, 400, 240)
 
 display = framebufferio.FramebufferDisplay(framebuffer)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 splash = displayio.Group()
 display.root_group = splash
