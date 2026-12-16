@@ -8,11 +8,14 @@ with the Feather RP2040 ThinkInk'''
 
 import board
 import displayio
+import supervisor
 import fourwire
 import busio
 import adafruit_spd1656
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 # this pinout is for the Feather RP2040 ThinkInk
 spi = busio.SPI(board.EPD_SCK, MOSI=board.EPD_MOSI, MISO=None)

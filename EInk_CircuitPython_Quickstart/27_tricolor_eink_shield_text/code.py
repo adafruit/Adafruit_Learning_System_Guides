@@ -15,6 +15,7 @@
 import time
 import board
 import displayio
+import supervisor
 import fourwire
 import adafruit_il91874
 import terminalio
@@ -30,8 +31,9 @@ RED = 0xFF0000
 FOREGROUND_COLOR = BLACK
 BACKGROUND_COLOR = WHITE
 
-# Used to ensure the display is free in CircuitPython
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 # Define the pins needed for display use on the Metro
 spi = board.SPI()
