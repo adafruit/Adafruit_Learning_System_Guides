@@ -9,11 +9,14 @@ import time
 import board
 import busio
 import displayio
+import supervisor
 from fourwire import FourWire
 
 import adafruit_ssd1680
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 if "EPD_MOSI" in dir(board): # Feather RP2040 ThinkInk
     spi = busio.SPI(board.EPD_SCK, MOSI=board.EPD_MOSI, MISO=None)

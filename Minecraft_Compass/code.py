@@ -51,7 +51,9 @@ from mc_config import (
 )
 
 # --- Display: 3.5" TFT FeatherWing (HX8357) over SPI ---
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 spi = board.SPI()
 # board.SPI() defaults to a conservative baud rate, which made each
 # display.refresh() take ~150 ms. Raising it to 24 MHz roughly halved that
@@ -63,6 +65,8 @@ display_bus = fourwire.FourWire(
     spi, command=board.D10, chip_select=board.D9, baudrate=24_000_000
 )
 display = HX8357(display_bus, width=480, height=320)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 # Manual refresh: the needle is redrawn by clearing its bitmap then drawing
 # the rotated image. With auto-refresh on, the display could refresh in the
 # gap between clear and draw, showing a blank "blink". Refreshing manually

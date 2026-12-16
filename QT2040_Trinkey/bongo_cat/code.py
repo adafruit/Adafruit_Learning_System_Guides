@@ -5,12 +5,15 @@
 import time
 import board
 import displayio
+import supervisor
 import i2cdisplaybus
 import adafruit_displayio_ssd1306
 import adafruit_imageload
 
 #display setup
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 i2c = board.STEMMA_I2C()
 # oled
@@ -19,6 +22,8 @@ display_bus = i2cdisplaybus.I2CDisplayBus(i2c, device_address=0x3D, reset=oled_r
 WIDTH = 128
 HEIGHT = 64
 display = adafruit_displayio_ssd1306.SSD1306(display_bus, width=WIDTH, height=HEIGHT)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 # default group
 group = displayio.Group()

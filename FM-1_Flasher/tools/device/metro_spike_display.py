@@ -14,13 +14,16 @@ import time
 import board
 import displayio
 import fourwire
+import supervisor
 import terminalio
 import vectorio
 from adafruit_display_text import label
 
 import adafruit_ili9341
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 i2c = board.I2C()
 while not i2c.try_lock():
     pass
@@ -31,6 +34,8 @@ print("I2C:", [hex(a) for a in found])
 spi = board.SPI()
 bus = fourwire.FourWire(spi, command=board.D9, chip_select=board.D10, baudrate=40_000_000)
 display = adafruit_ili9341.ILI9341(bus, width=320, height=240, auto_refresh=False)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 g = displayio.Group()
 pal = displayio.Palette(3)

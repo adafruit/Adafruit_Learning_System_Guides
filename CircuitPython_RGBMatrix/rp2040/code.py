@@ -6,13 +6,16 @@ import time
 from math import sin
 import board
 import displayio
+import supervisor
 import rgbmatrix
 import framebufferio
 import adafruit_imageload
 import terminalio
 from adafruit_display_text.label import Label
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 matrix = rgbmatrix.RGBMatrix(
     width=64, bit_depth=6,
     rgb_pins=[board.D6, board.D5, board.D9, board.D11, board.D10, board.D12],
@@ -20,6 +23,8 @@ matrix = rgbmatrix.RGBMatrix(
     clock_pin=board.D13, latch_pin=board.D0, output_enable_pin=board.D1,
     doublebuffer=True)
 display = framebufferio.FramebufferDisplay(matrix, auto_refresh=False)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 g = displayio.Group()
 b, p = adafruit_imageload.load("pi-logo32b.bmp")

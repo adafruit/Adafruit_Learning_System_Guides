@@ -12,11 +12,12 @@ import board
 import displayio
 import framebufferio
 import rgbmatrix
+import supervisor
 import terminalio
 
-# If there was a display before (protomatter, LCD, or E-paper), release it so
-# we can create ours
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 # This next call creates the RGB Matrix object itself. It has the given width
 # and height. bit_depth can range from 1 to 6; higher numbers allow more color
@@ -36,6 +37,8 @@ matrix = rgbmatrix.RGBMatrix(
 
 # Associate the RGB matrix with a Display so that we can use displayio features
 display = framebufferio.FramebufferDisplay(matrix, auto_refresh=False)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 # Create two lines of text to scroll. Besides changing the text, you can also
 # customize the color and font (using Adafruit_CircuitPython_Bitmap_Font).

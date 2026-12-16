@@ -12,6 +12,7 @@ import neopixel
 from digitalio import DigitalInOut, Direction, Pull
 from analogio import AnalogIn
 import displayio
+import supervisor
 import i2cdisplaybus
 import adafruit_imageload
 from adafruit_display_text import label
@@ -24,7 +25,9 @@ from adafruit_midi.note_on          import NoteOn
 from adafruit_midi.note_off         import NoteOff
 from adafruit_midi.control_change   import ControlChange
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 oled_reset = board.D9
 
@@ -49,6 +52,8 @@ BLINKA_2 = 2
 
 #  setup for STEMMA OLED
 display = adafruit_displayio_ssd1306.SSD1306(display_bus, width=WIDTH, height=HEIGHT)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 # create the displayio object
 splash = displayio.Group()

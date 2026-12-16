@@ -4,11 +4,13 @@
 
 import board
 import displayio
+import supervisor
 import busdisplay
 import paralleldisplaybus
 
-# Release any previously configured displays
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 # Setup the display bus
 # Tested with a Metro M4 Express
@@ -48,6 +50,8 @@ INIT_SEQUENCE = (
 
 # Setup the Display
 display = busdisplay.BusDisplay(display_bus, INIT_SEQUENCE, width=320, height=240)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 #
 # DONE - now you can use the display however you want

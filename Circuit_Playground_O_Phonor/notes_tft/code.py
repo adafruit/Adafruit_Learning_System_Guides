@@ -8,6 +8,7 @@ import board
 import busio
 import audiobusio
 import displayio
+import supervisor
 import fourwire
 from adafruit_st7789 import ST7789
 from adafruit_bitmap_font import bitmap_font
@@ -40,7 +41,9 @@ mic = audiobusio.PDMIn(board.MICROPHONE_CLOCK,
                        bit_depth=16)
 
 # Setup TFT Gizmo
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 spi = busio.SPI(board.SCL, MOSI=board.SDA)
 tft_cs = board.RX
@@ -51,6 +54,8 @@ display_bus = fourwire.FourWire(spi, command=tft_dc, chip_select=tft_cs)
 
 display = ST7789(display_bus, width=240, height=240, rowstart=80,
                  backlight_pin=tft_backlight, rotation=180)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 # Setup the various text labels
 note_font = bitmap_font.load_font("/monoMMM_5_90.bdf")

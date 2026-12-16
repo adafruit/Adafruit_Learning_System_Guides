@@ -15,6 +15,7 @@ from adafruit_neokey.neokey1x4 import NeoKey1x4
 from adafruit_seesaw import seesaw, rotaryio
 import displayio
 import fourwire
+import supervisor
 import terminalio
 from adafruit_display_text import label
 from adafruit_st7789 import ST7789
@@ -22,7 +23,9 @@ from adafruit_progressbar.progressbar import HorizontalProgressBar
 from adafruit_progressbar.verticalprogressbar import VerticalProgressBar
 
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 # SPI for TFT display, and SD Card reader on TFT display
 spi = board.SPI()
@@ -32,6 +35,8 @@ tft_dc = board.D9
 tft_reset = board.D12
 display_bus = fourwire.FourWire(spi, command=tft_dc, chip_select=tft_cs, reset=tft_reset)
 display = ST7789(display_bus, width=320, height=240, rotation=90)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 # SD Card setup
 sd_cs = board.D13

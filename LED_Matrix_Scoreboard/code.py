@@ -9,6 +9,7 @@ import audiomp3
 import framebufferio
 import rgbmatrix
 import displayio
+import supervisor
 import adafruit_imageload
 import digitalio
 from adafruit_display_shapes.rect import Rect
@@ -16,7 +17,9 @@ from adafruit_bitmap_font import bitmap_font
 from adafruit_display_text import label
 
 #  matrix setup
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 matrix = rgbmatrix.RGBMatrix(
     width=64,
     height=32,
@@ -28,6 +31,8 @@ matrix = rgbmatrix.RGBMatrix(
     output_enable_pin=board.D1,
 )
 display = framebufferio.FramebufferDisplay(matrix)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 #  display groups
 start_group = displayio.Group()

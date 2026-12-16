@@ -35,6 +35,7 @@ import displayio
 import framebufferio
 import rgbmatrix
 import rtc
+import supervisor
 
 # ------------------------------------------------------------------ #
 #  Display dimensions and clock geometry                              #
@@ -310,7 +311,9 @@ def fill_dot(bmp, c_x, c_y, radius, idx):
 # ================================================================== #
 #  DISPLAY SETUP                                                      #
 # ================================================================== #
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 # -- Background palette + bitmap ------------------------------------
 BG_COLORS = 128
@@ -368,6 +371,8 @@ rgb_matrix = rgbmatrix.RGBMatrix(
 display = framebufferio.FramebufferDisplay(
     rgb_matrix, auto_refresh=False
 )
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 display.rotation = DEFAULT_ROTATION
 
 group = displayio.Group()

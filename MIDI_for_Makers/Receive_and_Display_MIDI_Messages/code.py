@@ -6,6 +6,7 @@ import busio
 import usb_midi
 import adafruit_midi
 import displayio
+import supervisor
 import i2cdisplaybus
 import terminalio
 from adafruit_display_text import label
@@ -15,7 +16,9 @@ from adafruit_midi.note_off import NoteOff
 from adafruit_midi.note_on import NoteOn
 from adafruit_midi.pitch_bend import PitchBend
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 oled_reset = board.D1
 
@@ -44,6 +47,8 @@ BORDER = 5
 
 #  display setup
 display = adafruit_displayio_ssd1306.SSD1306(display_bus, width=WIDTH, height=HEIGHT)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 splash = displayio.Group()
 display.root_group = splash

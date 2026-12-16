@@ -13,6 +13,7 @@ import board
 import keypad
 from audiobusio import PDMIn
 import displayio
+import supervisor
 import picodvi
 import framebufferio
 import vectorio
@@ -28,13 +29,17 @@ except ImportError:
     from ulab.scipy.signal import spectrogram
 
 # ------ PICODVI SETUP ------
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 fb = picodvi.Framebuffer(320, 240, clk_dp=board.CKP, clk_dn=board.CKN,
                          red_dp=board.D0P, red_dn=board.D0N,
                          green_dp=board.D1P, green_dn=board.D1N,
                          blue_dp=board.D2P, blue_dn=board.D2N,
                          color_depth=8)
 display = framebufferio.FramebufferDisplay(fb, auto_refresh=False)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 # ------ SHARED VARIABLES ------
 fft_size = 512

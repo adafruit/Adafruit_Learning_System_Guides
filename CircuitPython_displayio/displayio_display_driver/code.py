@@ -4,11 +4,13 @@
 
 import board
 import displayio
+import supervisor
 import fourwire
 import adafruit_ili9341
 
-# Release any previously configured displays
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 # Setup SPI bus
 spi_bus = board.SPI()
@@ -22,6 +24,8 @@ display_bus = fourwire.FourWire(spi_bus, command=tft_dc, chip_select=tft_cs)
 
 # Setup the Display
 display = adafruit_ili9341.ILI9341(display_bus, width=320, height=240)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 #
 # DONE - now you can use the display however you want

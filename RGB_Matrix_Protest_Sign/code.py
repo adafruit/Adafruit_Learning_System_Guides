@@ -3,12 +3,14 @@
 # SPDX-License-Identifier: MIT
 
 import board
-import displayio
 import framebufferio
 import rgbmatrix
+import supervisor
 from adafruit_slideshow import SlideShow
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 matrix = rgbmatrix.RGBMatrix(
     width=64,
     height=32,
@@ -21,6 +23,8 @@ matrix = rgbmatrix.RGBMatrix(
 )
 
 display = framebufferio.FramebufferDisplay(matrix, auto_refresh=True)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 slideshow = SlideShow(
     display,

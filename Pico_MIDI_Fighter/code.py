@@ -6,6 +6,7 @@ import time
 import board
 import i2cdisplaybus
 import displayio
+import supervisor
 import terminalio
 import adafruit_aw9523
 import busio
@@ -19,7 +20,9 @@ import adafruit_midi
 from adafruit_midi.note_on          import NoteOn
 from adafruit_midi.note_off         import NoteOff
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 # i2c setup, higher frequency for display refresh
 i2c = busio.I2C(board.GP1, board.GP0, frequency=1000000)
@@ -35,6 +38,8 @@ WIDTH = 128
 HEIGHT = 128
 #  display setup
 display = adafruit_ssd1327.SSD1327(display_bus, width=WIDTH, height=HEIGHT, brightness=0.01)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 #  main display group, shows default GUI menu
 splash = displayio.Group()

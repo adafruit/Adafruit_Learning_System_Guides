@@ -7,13 +7,16 @@ Touch paint example for Fruit Jam Touch Deck
 
 import board
 import displayio
+import supervisor
 import fourwire
 import bitmaptools
 import adafruit_ili9341
 import adafruit_tsc2007
 import simpleio
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 ROTATION = 0
 spi = board.SPI()
@@ -21,6 +24,8 @@ tft_cs = board.D6
 tft_dc = board.D7
 display_bus = fourwire.FourWire(spi, command=tft_dc, chip_select=tft_cs)
 display = adafruit_ili9341.ILI9341(display_bus, width=320, height=240, rotation=ROTATION)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 WIDTH = display.width
 HEIGHT = display.height

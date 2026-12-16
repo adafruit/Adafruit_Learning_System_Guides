@@ -5,6 +5,7 @@
 import asyncio
 import board
 import displayio
+import supervisor
 import i2cdisplaybus
 import adafruit_imageload
 from digitalio import DigitalInOut, Direction
@@ -24,7 +25,9 @@ button = digitalio.DigitalIO(seesaw, 24)
 button_state = False
 
 #display setup
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 # oled
 oled_reset = board.D9
@@ -32,6 +35,8 @@ display_bus = i2cdisplaybus.I2CDisplayBus(i2c, device_address=0x3D, reset=oled_r
 WIDTH = 128
 HEIGHT = 64
 display = adafruit_displayio_ssd1306.SSD1306(display_bus, width=WIDTH, height=HEIGHT)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 # icon sprite sheet
 bitmap, palette = adafruit_imageload.load("/icons.bmp",
                                           bitmap=displayio.Bitmap,

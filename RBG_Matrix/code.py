@@ -10,11 +10,12 @@ import board
 import displayio
 import framebufferio
 import rgbmatrix
+import supervisor
 import terminalio
 
-# If there was a display before (protomatter, LCD, or E-paper), release it so
-# we can create ours
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 matrix = rgbmatrix.RGBMatrix(
     width=64, bit_depth=4,
@@ -24,6 +25,8 @@ matrix = rgbmatrix.RGBMatrix(
 
 # Associate the RGB matrix with a Display so that we can use displayio features
 display = framebufferio.FramebufferDisplay(matrix, auto_refresh=False)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 display.rotation = 180
 
 R = adafruit_display_text.label.Label(

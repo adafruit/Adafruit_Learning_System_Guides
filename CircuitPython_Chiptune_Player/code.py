@@ -10,6 +10,7 @@ import os
 import gc
 import board
 import displayio
+import supervisor
 import fourwire
 import storage
 import sdcardio
@@ -27,7 +28,9 @@ from adafruit_progressbar.horizontalprogressbar import (
 from adafruit_ay8912.ay8912_emulator import AY8912
 from adafruit_ay8912.vgm_player import VGMFile
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 spi = board.SPI()
 SD_CS = board.D5
 VGM_EXTS = (".vgm", ".vgz")
@@ -55,6 +58,8 @@ tft_cs = board.D9
 tft_dc = board.D10
 display_bus = fourwire.FourWire(spi, command=tft_dc, chip_select=tft_cs)
 display = HX8357(display_bus, width=320, height=480, rotation=90)  # portrait
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 SCREEN_W = 320
 SCREEN_H = 480
 

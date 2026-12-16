@@ -54,6 +54,7 @@ import busio
 import bitmaptools
 import fourwire
 import displayio
+import supervisor
 import busdisplay
 import sdcardio
 import storage
@@ -68,7 +69,9 @@ def record_pressed():
     value = a.value
     return abs(value - V_RECORD) < V_FUZZ
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 spi = busio.SPI(MOSI=board.LCD_MOSI, clock=board.LCD_CLK)
 display_bus = fourwire.FourWire(
     spi,
@@ -104,6 +107,8 @@ _INIT_SEQUENCE = (
 )
 
 display = busdisplay.BusDisplay(display_bus, _INIT_SEQUENCE, width=320, height=240)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 sd_spi = busio.SPI(clock=board.IO18, MOSI=board.IO14, MISO=board.IO17)
 sd_cs = board.IO12
