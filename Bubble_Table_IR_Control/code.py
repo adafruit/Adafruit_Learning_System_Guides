@@ -87,31 +87,32 @@ def setup_animations():
 
 # IR Remote Mapping for the Adafruit mini IR remote
 # https://www.adafruit.com/product/389
+# (values for adafruit_irremote 5.0.0 and later)
 
-CMD_1 = 247          #  1: [255, 2, 247, 8]
-CMD_2 = 119          #  2: [255, 2, 119, 136]
-CMD_3 = 183          #  3: [255, 2, 183, 72]
-CMD_4 = 215          #  4: [255, 2, 215, 40]
-CMD_5 = 87           #  5: [255, 2, 87, 168]
-CMD_6 = 151          #  6: [255, 2, 151, 104]
-CMD_7 = 231          #  7: [255, 2, 231, 24]
-CMD_8 = 103          #  8: [255, 2, 103, 152]
-CMD_9 = 167          #  9: [255, 2, 167, 88]
-CMD_0 = 207          #  0: [255, 2, 207, 48]
+CMD_1 = 8            #  1: [0, 253, 8, 247]
+CMD_2 = 136          #  2: [0, 253, 136, 119]
+CMD_3 = 72           #  3: [0, 253, 72, 183]
+CMD_4 = 40           #  4: [0, 253, 40, 215]
+CMD_5 = 168          #  5: [0, 253, 168, 87]
+CMD_6 = 104          #  6: [0, 253, 104, 151]
+CMD_7 = 24           #  7: [0, 253, 24, 231]
+CMD_8 = 152          #  8: [0, 253, 152, 103]
+CMD_9 = 88           #  9: [0, 253, 88, 167]
+CMD_0 = 48           #  0: [0, 253, 48, 207]
 
-CMD_UP = 95          # ^ : [255, 2, 95, 160]
-CMD_DOWN = 79        # v : [255, 2, 79, 176]
-CMD_RIGHT = 175      # > : [255, 2, 175, 80]
-CMD_LEFT = 239       # < : [255, 2, 239, 16]
+CMD_UP = 160         # ^ : [0, 253, 160, 95]
+CMD_DOWN = 176       # v : [0, 253, 176, 79]
+CMD_RIGHT = 80       # > : [0, 253, 80, 175]
+CMD_LEFT = 16        # < : [0, 253, 16, 239]
 
-CMD_ENTER_SAVE = 111 # Enter/Save: [255, 2, 111, 144]
-CMD_SETUP = 223      # Setup: [255, 2, 223, 32]
-CMD_STOP_MODE = 159  # Stop/Mode: [255, 2, 159, 96]
-CMD_BACK = 143       # Back: [255, 2, 143, 112]
+CMD_ENTER_SAVE = 144 # Enter/Save: [0, 253, 144, 111]
+CMD_SETUP = 32       # Setup: [0, 253, 32, 223]
+CMD_STOP_MODE = 96   # Stop/Mode: [0, 253, 96, 159]
+CMD_BACK = 112       # Back: [0, 253, 112, 143]
 
-CMD_VOL_DOWN = 255   # Vol - : [255, 2, 255, 0]
-CMD_VOL_UP = 191     # Vol + : [255, 2, 191, 64]
-CMD_PLAY_PAUSE = 127 # Play/Pause: [255, 2, 127, 128]
+CMD_VOL_DOWN = 0     # Vol - : [0, 253, 0, 255]
+CMD_VOL_UP = 64      # Vol + : [0, 253, 64, 191]
+CMD_PLAY_PAUSE = 128 # Play/Pause: [0, 253, 128, 127]
 CMD_REPEAT = True    # short code: repeat of previous command
 
 
@@ -199,4 +200,4 @@ while True:
         if brightness_index < len(BRIGHTNESS_LEVELS) - 1:
             brightness_index += 1
             pixels.brightness = BRIGHTNESS_LEVELS[brightness_index]
-            print("brightness:", pixels.brightness)
+        print("brightness:", pixels.brightness)
