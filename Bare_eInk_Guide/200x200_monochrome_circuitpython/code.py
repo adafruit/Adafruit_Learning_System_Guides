@@ -2,7 +2,9 @@
 #
 # SPDX-License-Identifier: MIT
 
-"""Monochrome panel info card for the 1.54" 200x200 SSD1681 E-Ink display (#4196, ribbon P154030-MF1-B).
+"""Monochrome panel info card for the 1.54" 200x200 SSD1681 E-Ink display.
+
+For #4196, ribbon P154030-MF1-B.
 
 Draws a card with the panel's size, chipset, product #, and ribbon label, plus a
 black and white bar. Pair it with 200x200_gray4_circuitpython to compare the two modes.
