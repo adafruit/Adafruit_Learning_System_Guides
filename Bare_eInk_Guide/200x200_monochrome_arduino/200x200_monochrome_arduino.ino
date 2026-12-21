@@ -9,13 +9,21 @@
 
 #include "Adafruit_ThinkInk.h"
 
-#ifdef ARDUINO_ADAFRUIT_FEATHER_RP2040_THINKINK // Feather RP2040 ThinkInk
-#define EPD_DC PIN_EPD_DC
-#define EPD_CS PIN_EPD_CS
-#define EPD_BUSY PIN_EPD_BUSY
-#define SRAM_CS -1
-#define EPD_RESET PIN_EPD_RESET
-#define EPD_SPI &SPI1
+#if defined(ARDUINO_ADAFRUIT_FEATHER_RP2040_THINKINK)
+#define EPD_DC PIN_EPD_DC       // ThinkInk 24-pin connector DC
+#define EPD_CS PIN_EPD_CS       // ThinkInk 24-pin connector CS
+#define EPD_BUSY PIN_EPD_BUSY   // ThinkInk 24-pin connector Busy
+#define SRAM_CS -1              // use onboard RAM
+#define EPD_RESET PIN_EPD_RESET // ThinkInk 24-pin connector Reset
+#define EPD_SPI &SPI1           // secondary SPI for ThinkInk
+#elif defined(ARDUINO_ADAFRUIT_FEATHER_ESP32S3) ||                             \
+    defined(ARDUINO_ADAFRUIT_FEATHER_ESP32S3_NOPSRAM)
+#define EPD_DC 10    // Feather ESP32-S3 D10
+#define EPD_CS 9     // Feather ESP32-S3 D9
+#define EPD_BUSY 12  // Feather ESP32-S3 D12
+#define SRAM_CS -1   // use onboard RAM
+#define EPD_RESET 11 // Feather ESP32-S3 D11
+#define EPD_SPI &SPI // primary SPI
 #else
 #define EPD_DC 10
 #define EPD_CS 9
