@@ -29,6 +29,9 @@ if "EPD_MOSI" in dir(board):  # Feather RP2040 ThinkInk
         board.EPD_RESET,
         board.EPD_BUSY,
     )
+elif board.board_id.startswith("adafruit_feather_esp32s3"):  # Feather ESP32-S3
+    spi = board.SPI()
+    epd_cs, epd_dc, epd_reset, epd_busy = board.D9, board.D10, board.D11, board.D12
 else:
     spi = board.SPI()
     epd_cs, epd_dc, epd_reset, epd_busy = board.D9, board.D10, board.D8, board.D7
