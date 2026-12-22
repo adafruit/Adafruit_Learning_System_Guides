@@ -16,7 +16,8 @@ import time
 import board
 import busio
 import displayio
-import gifio
+import videocore
+import videogif
 from fourwire import FourWire
 
 import adafruit_ssd1681
@@ -42,21 +43,22 @@ display_bus = FourWire(
     spi, command=epd_dc, chip_select=epd_cs, reset=epd_reset, baudrate=20_000_000
 )
 
-# lag_frames turns on fast partial updates
+# lag_frames turns on fast partial updates. The 1-bit video path needs an
+# unrotated display, so teapot.gif is stored upside down instead.
 display = adafruit_ssd1681.SSD1681(
     display_bus,
     width=200,
     height=200,
-    rotation=180,
     busy_pin=epd_busy,
     lag_frames=LAG_FRAMES,
 )
 
-# Each GIF frame is decoded into one 8-bit bitmap that the display shows
-teapot = gifio.OnDiskGif("teapot.gif", use_palette=True)
-teapot.next_frame()
+# The GIF plays in the background as 1-bit video: 25 bytes per 200-pixel row
+teapot = videogif.GifDecoder("teapot.gif")
+video = videocore.VideoBuffer(bytearray(25 * 200), colorspace=displayio.Colorspace.L1)
+video.play(teapot)
 root = displayio.Group()
-root.append(displayio.TileGrid(teapot.bitmap, pixel_shader=teapot.palette))
+root.append(video)
 display.root_group = root
 
 frames = 0
@@ -65,12 +67,9 @@ while True:
     if time.monotonic() - last_clean > CLEAN_SECONDS:
         display.clean()
         last_clean = time.monotonic()
-    while display.busy:
-        pass
-    display.refresh()
-    # The panel updates while the next frame is decoded
-    teapot.next_frame()
-    frames += 1
+    if not display.busy:
+        display.refresh()
+        frames += 1
     if time.monotonic() - fps_start >= 5:
         print(f"{frames / (time.monotonic() - fps_start):.1f} fps")
         frames = 0
