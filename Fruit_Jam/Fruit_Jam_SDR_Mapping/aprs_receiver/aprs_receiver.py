@@ -75,7 +75,6 @@ import math
 import struct
 import board
 import busio
-import displayio
 import keypad
 import supervisor
 from ham_tuner import open_ham_receiver
@@ -149,7 +148,9 @@ def shared_i2c():
     Created once and kept, so a restarted receiver can use it again."""
     global _i2c
     if _i2c is None:
-        displayio.release_displays()
+        # Release any display and its resources kept from an earlier run.
+        if supervisor.runtime.display:
+            supervisor.runtime.display.deinit()
         try:
             _i2c = busio.I2C(board.SCL, board.SDA, frequency=I2C_FREQUENCY)
         except ValueError:

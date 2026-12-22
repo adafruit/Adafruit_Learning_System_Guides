@@ -39,6 +39,7 @@ import math
 import board
 import bitmaptools
 import displayio
+import supervisor
 import framebufferio
 import terminalio
 import aprs_parse
@@ -124,11 +125,19 @@ def open_framebuffer():
     except ImportError:
         import aprs_tft
         return None, aprs_tft.open_display(WIDTH, HEIGHT)
-    displayio.release_displays()
+    # Release any display and its resources kept from an earlier run.
+    if supervisor.runtime.display:
+        supervisor.runtime.display.deinit()
+    # The built-in display uses the DVI pins, so release it too.
+    if board.DISPLAY:
+        board.DISPLAY.deinit()
     fb = picodvi.Framebuffer(WIDTH, HEIGHT, clk_dp=board.CKP, clk_dn=board.CKN,
         red_dp=board.D0P, red_dn=board.D0N, green_dp=board.D1P, green_dn=board.D1N,
         blue_dp=board.D2P, blue_dn=board.D2N, color_depth=8)
-    return fb, framebufferio.FramebufferDisplay(fb, auto_refresh=False)
+    display = framebufferio.FramebufferDisplay(fb, auto_refresh=False)
+    # Show the REPL and errors on this display.
+    supervisor.runtime.display = display
+    return fb, display
 
 
 def snapshot(fb, path):

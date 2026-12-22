@@ -6,8 +6,11 @@
 def setup_display():
     # Code taken from Adafruit Qualia ESP32-S3 for RGB-666 Displays Learn Guide - Rectangle Bar 3.2" display
     # https://learn.adafruit.com/adafruit-qualia-esp32-s3-for-rgb666-displays/qualia-rgb666-with-tl032fwv01-3-2-320x820-bar-display
-    from displayio import release_displays
-    release_displays()
+    import supervisor
+
+    # Release any display and its resources kept from an earlier run.
+    if supervisor.runtime.display:
+        supervisor.runtime.display.deinit()
 
     import busio
     import board
@@ -98,4 +101,6 @@ def setup_display():
 
     fb = dotclockframebuffer.DotClockFramebuffer(**tft_pins, **tft_timings)
     display = FramebufferDisplay(fb, auto_refresh=False)
+    # Show the REPL and errors on this display.
+    supervisor.runtime.display = display
     return display

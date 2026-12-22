@@ -24,6 +24,7 @@ import time
 
 import board
 import displayio
+import supervisor
 import fourwire
 
 import adafruit_ili9341
@@ -35,10 +36,15 @@ CARD_W, CARD_H, GAP, GRID_X = 100, 82, 4, 6
 
 
 def make_display(baud):
-    displayio.release_displays()
+    # Release any display and its resources kept from an earlier run.
+    if supervisor.runtime.display:
+        supervisor.runtime.display.deinit()
     spi = board.SPI()
     bus = fourwire.FourWire(spi, command=board.D9, chip_select=board.D10, baudrate=baud)
-    return adafruit_ili9341.ILI9341(bus, width=W, height=H, auto_refresh=False)
+    display = adafruit_ili9341.ILI9341(bus, width=W, height=H, auto_refresh=False)
+    # Show the REPL and errors on this display.
+    supervisor.runtime.display = display
+    return display
 
 
 def picture(seed):

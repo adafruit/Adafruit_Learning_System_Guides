@@ -5,6 +5,7 @@
 
 import board
 import displayio
+import supervisor
 import framebufferio
 import picodvi
 import terminalio
@@ -34,7 +35,12 @@ def format_frequency(hz):
 
 class RadioUI:
     def __init__(self):
-        displayio.release_displays()
+        # Release any display and its resources kept from an earlier run.
+        if supervisor.runtime.display:
+            supervisor.runtime.display.deinit()
+        # The built-in display uses the DVI pins, so release it too.
+        if board.DISPLAY:
+            board.DISPLAY.deinit()
         self.fb = picodvi.Framebuffer(
             320,
             240,
@@ -49,6 +55,8 @@ class RadioUI:
             color_depth=8,
         )
         self.display = framebufferio.FramebufferDisplay(self.fb, auto_refresh=False)
+        # Show the REPL and errors on this display.
+        supervisor.runtime.display = self.display
         self.group = displayio.Group()
         self.palette = displayio.Palette(5)
         for i, c in enumerate((0x07111D, 0xFFC44D, 0xEAF1FA, 0x41DBAC, 0x294257)):

@@ -12,7 +12,7 @@ hot per-frame data.
 import array
 
 import board
-import displayio
+import supervisor
 import picodvi
 import terminalio
 
@@ -31,7 +31,12 @@ class Display:
         """back=False: no back buffer, for demos that draw straight to the
         screen. back_width < WIDTH: a narrower back buffer (less SRAM),
         shown in the middle of the screen."""
-        displayio.release_displays()
+        # Release any display and its resources kept from an earlier run.
+        if supervisor.runtime.display:
+            supervisor.runtime.display.deinit()
+        # The built-in display uses the DVI pins, so release it too.
+        if board.DISPLAY:
+            board.DISPLAY.deinit()
         self.framebuffer = picodvi.Framebuffer(
             WIDTH,
             HEIGHT,

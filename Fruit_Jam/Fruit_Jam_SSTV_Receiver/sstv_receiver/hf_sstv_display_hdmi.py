@@ -17,6 +17,7 @@ the methods the OLED needs for queueing (set_live, service) do nothing.
 # pylint: disable=unused-argument, unnecessary-pass, no-self-use
 import board
 import displayio
+import supervisor
 import framebufferio
 import picodvi
 import terminalio
@@ -38,7 +39,12 @@ class HdmiDisplay:
     view = 0
 
     def __init__(self):
-        displayio.release_displays()
+        # Release any display and its resources kept from an earlier run.
+        if supervisor.runtime.display:
+            supervisor.runtime.display.deinit()
+        # The built-in display uses the DVI pins, so release it too.
+        if board.DISPLAY:
+            board.DISPLAY.deinit()
         self.fb = picodvi.Framebuffer(
             320,
             240,
@@ -53,6 +59,8 @@ class HdmiDisplay:
             color_depth=8,
         )
         self.display = framebufferio.FramebufferDisplay(self.fb, auto_refresh=False)
+        # Show the REPL and errors on this display.
+        supervisor.runtime.display = self.display
         self.group = displayio.Group()
         # The decoder and the live preview write RGB565 pixels straight into
         # this bitmap's buffer; it is dithered to the 8-bit framebuffer.

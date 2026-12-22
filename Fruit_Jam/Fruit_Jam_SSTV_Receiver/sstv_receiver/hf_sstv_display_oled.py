@@ -42,6 +42,7 @@ whole screen, so the receiver does those with the stream paused.
 """
 # pylint: disable=too-many-branches, too-many-locals, attribute-defined-outside-init, no-self-use
 import displayio
+import supervisor
 import terminalio
 import bitmaptools
 from i2cdisplaybus import I2CDisplayBus
@@ -102,11 +103,14 @@ class OledDisplay:
     def __init__(self, i2c, address):
         # Also frees the HDMI framebuffer the board starts with: its SRAM is
         # needed for the USB bulk ring and the audio DMA buffers.
-        displayio.release_displays()
+        if supervisor.runtime.display:
+            supervisor.runtime.display.deinit()
         bus = I2CDisplayBus(i2c, device_address=address)
         self.display = SH1107(
             bus, width=128, height=64, rotation=ROTATION, auto_refresh=False
         )
+        # Show the REPL and errors on this display.
+        supervisor.runtime.display = self.display
         self.term = []
         self.width = []
         self._shown = {}

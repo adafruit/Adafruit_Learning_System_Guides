@@ -21,6 +21,7 @@ import time
 from random import seed, randint
 import board
 import displayio
+import supervisor
 import fourwire
 from adafruit_st7789 import ST7789
 import adafruit_imageload
@@ -63,7 +64,9 @@ def make_display():
         pass
     spi.configure(baudrate=24000000)  # Configure SPI for 24MHz
     spi.unlock()
-    displayio.release_displays()
+    # Release any display and its resources kept from an earlier run.
+    if supervisor.runtime.display:
+        supervisor.runtime.display.deinit()
     display_bus = fourwire.FourWire(spi, command=board.D7, chip_select=board.D10, reset=board.D9)
 
     return ST7789(display_bus, width=240, height=240, rowstart=80, auto_refresh=True)
@@ -169,6 +172,8 @@ def add_toaster_or_toast():
 
 
 display = make_display()
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 tilegrid = make_tilegrid()
 seed_toasters(INITIAL_NUMBER_OF_SPRITES)
 display.refresh()

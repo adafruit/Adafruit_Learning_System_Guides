@@ -24,14 +24,13 @@ if hasattr(supervisor.runtime, "display") and supervisor.runtime.display is not 
     # use the built-in HSTX display for Metro RP2350
     display = supervisor.runtime.display
 else:
-    from displayio import release_displays
     import picodvi
     import board
     import framebufferio
 
-    # initialize display
-    release_displays()
-
+    # Release the built-in display, which uses the DVI pins.
+    if board.DISPLAY:
+        board.DISPLAY.deinit()
     fb = picodvi.Framebuffer(
         320,
         240,
@@ -46,6 +45,8 @@ else:
         color_depth=16,
     )
     display = framebufferio.FramebufferDisplay(fb)
+    # Show the REPL and errors on this display.
+    supervisor.runtime.display = display
 
 # group to hold visual elements
 main_group = Group()
