@@ -26,6 +26,9 @@ import pwmio
 # Release any display and its resources kept from an earlier run.
 if supervisor.runtime.display:
     supervisor.runtime.display.deinit()
+# The built-in display uses the DVI pins, so release it too.
+if board.DISPLAY:
+    board.DISPLAY.deinit()
 
 # Initialize status LED
 leds = neopixel.NeoPixel(board.NEOPIXEL, 1, brightness=0.4)

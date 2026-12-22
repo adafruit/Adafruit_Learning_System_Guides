@@ -19,6 +19,9 @@ from adafruit_display_text import label
 # Release any display and its resources kept from an earlier run.
 if supervisor.runtime.display:
     supervisor.runtime.display.deinit()
+# The built-in display uses the DVI pins, so release it too.
+if board.DISPLAY:
+    board.DISPLAY.deinit()
 try:
     fb = picodvi.Framebuffer(640, 480, clk_dp=board.CKP, clk_dn=board.CKN,
                              red_dp=board.D0P, red_dn=board.D0N,

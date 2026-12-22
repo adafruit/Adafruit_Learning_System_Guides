@@ -36,6 +36,9 @@ HIGHLIGHT = 0x203060
 # Release any display and its resources kept from an earlier run.
 if supervisor.runtime.display:
     supervisor.runtime.display.deinit()
+# The built-in display uses the DVI pins, so release it too.
+if board.DISPLAY:
+    board.DISPLAY.deinit()
 framebuffer = picodvi.Framebuffer(
     320,
     240,
