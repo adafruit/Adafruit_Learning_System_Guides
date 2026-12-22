@@ -10,6 +10,7 @@ import array
 import math
 import random
 import audiocore
+import board
 from adafruit_fruitjam.peripherals import Peripherals
 from adafruit_fruitjam.peripherals import request_display_config
 import displayio
@@ -19,7 +20,12 @@ from adafruit_display_shapes.circle import Circle
 from adafruit_display_text import label
 import terminalio
 
-displayio.release_displays()  # Ensure there are no active displays
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
+# The built-in display uses the DVI pins, so release it too.
+if board.DISPLAY:
+    board.DISPLAY.deinit()
 
 # Initialize speaker
 fruit_jam = Peripherals(audio_output="speaker")  # or "headphone"

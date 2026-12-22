@@ -12,7 +12,7 @@ a green box is drawn around the face.
 import gc
 
 import board
-import displayio
+import supervisor
 import picodvi
 import picogame
 from supervisor import ticks_ms
@@ -94,7 +94,12 @@ print(
 )
 
 # --- Display ---
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
+# The built-in display uses the DVI pins, so release it too.
+if board.DISPLAY:
+    board.DISPLAY.deinit()
 framebuffer = picodvi.Framebuffer(
     SCREEN_W,
     SCREEN_H,

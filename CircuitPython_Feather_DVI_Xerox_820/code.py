@@ -9,7 +9,7 @@ import rp2pio
 import board
 import adafruit_pioasm
 import picodvi
-import displayio
+import supervisor
 
 # The connections from the Xerox 820
 vdata = board.D9  # Followed by hsync on D10 & vsync on D11
@@ -49,15 +49,19 @@ dvi_pins = dict(
 
 # Set up the display. Try 640x240 first (this mode is likely to be added in CircuitPython
 # 9.1.x) then 640x480, which works in CircuitPython 9.0.x.
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
+# The built-in display uses the DVI pins, so release it too.
+if board.DISPLAY:
+    board.DISPLAY.deinit()
 try:
-    displayio.release_displays()
     dvi = picodvi.Framebuffer(640, 240, **dvi_pins, color_depth=1)
 except ValueError:
     print(
         "Note: This version of CircuitPython does not support 640x240\n."
         "Display will be compressed vertically."
     )
-    displayio.release_displays()
     dvi = picodvi.Framebuffer(640, 480, **dvi_pins, color_depth=1)
 
 # Clear the display

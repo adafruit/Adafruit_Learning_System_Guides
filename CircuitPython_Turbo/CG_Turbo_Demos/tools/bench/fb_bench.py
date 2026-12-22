@@ -12,7 +12,7 @@ import gc
 import time
 
 import board
-import displayio
+import supervisor
 import microcontroller
 import picodvi
 
@@ -24,7 +24,12 @@ PIXELS = WIDTH * HEIGHT
 REPEATS = 20
 REPORT_SECONDS = 2
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
+# The built-in display uses the DVI pins, so release it too.
+if board.DISPLAY:
+    board.DISPLAY.deinit()
 framebuffer = picodvi.Framebuffer(
     WIDTH,
     HEIGHT,

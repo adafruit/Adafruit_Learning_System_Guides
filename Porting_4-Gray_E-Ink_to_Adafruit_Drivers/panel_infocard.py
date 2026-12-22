@@ -30,7 +30,7 @@ the 2.9" MagTag (#4800, built-in panel, ESP32-S2) and the 2.13" Pi Bonnet
 import board  # noqa: I001
 import busio
 import digitalio
-import displayio
+import supervisor
 
 from adafruit_epd.epd import Adafruit_EPD
 
@@ -73,7 +73,8 @@ FONT_TITLE, FONT_BODY, GRAY_RAMP, VCOM, WIRING = 2, 2, True, None, "ZIF"
 
 # A prior displayio script can keep the SPI bus across soft-reloads
 # ("EPD_SCK in use"); release it first.
-displayio.release_displays()
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 if WIRING == "WING":
     # eInk FeatherWing on a Feather: RST is on the Feather RESET line, so the

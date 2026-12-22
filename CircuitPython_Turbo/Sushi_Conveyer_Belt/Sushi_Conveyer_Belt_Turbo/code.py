@@ -12,7 +12,7 @@ import time
 
 import board
 import busio
-import displayio
+import supervisor
 import dotclockframebuffer
 
 import sushi_viper
@@ -39,7 +39,9 @@ SLAT_PITCH = None
 # Each plate is centered on its slat
 PLATE_OFFSET = (0, 0)
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 panel = PANELS[DISPLAY]
 i2c = busio.I2C(board.SCL, board.SDA, frequency=panel["i2c_frequency"])
 io_expander = dict(board.TFT_IO_EXPANDER)

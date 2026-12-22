@@ -10,6 +10,7 @@ import time
 import board
 import busdisplay
 import displayio
+import supervisor
 import fourwire
 import videocore
 import videogif
@@ -45,9 +46,14 @@ CHIP_SELECTS = (
     board.CS9,
 )
 BACKLIGHTS = tuple(reversed(board.BACKLIGHTS))
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 # Release the nine independent board displays before reusing their pins. SPI and
 # TFT_DC_DIO are existing board-owned objects, so they are not re-claimed.
-displayio.release_displays()
+for builtin_display in board.DISPLAYS:
+    if builtin_display:
+        builtin_display.deinit()
 spi1 = board.SPI()
 spi2 = board.SPI2()
 multi_bus = fourwire.FourWire(
@@ -69,6 +75,8 @@ display = busdisplay.BusDisplay(
     auto_refresh=True,
     native_frames_per_second=60,
 )
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 # videogif decodes frames in the background into VideoBuffer's plain buffer.
 candle = videogif.GifDecoder("/candle.gif")

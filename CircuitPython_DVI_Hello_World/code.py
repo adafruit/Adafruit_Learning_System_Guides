@@ -8,6 +8,7 @@ import math
 from random import randint
 import time
 import displayio
+import supervisor
 import picodvi
 import board
 import framebufferio
@@ -28,7 +29,9 @@ if 'DISPLAY' in dir(board):
 
 # check for DVI feather without built-in display
 elif 'CKP' in dir(board):
-    displayio.release_displays()
+    # Release any display and its resources kept from an earlier run.
+    if supervisor.runtime.display:
+        supervisor.runtime.display.deinit()
     fb = picodvi.Framebuffer(320, 240,
         clk_dp=board.CKP, clk_dn=board.CKN,
         red_dp=board.D0P, red_dn=board.D0N,
@@ -36,9 +39,13 @@ elif 'CKP' in dir(board):
         blue_dp=board.D2P, blue_dn=board.D2N,
         color_depth=8)
     display = framebufferio.FramebufferDisplay(fb)
+    # Show the REPL and errors on this display.
+    supervisor.runtime.display = display
 # otherwise assume Pico
 else:
-    displayio.release_displays()
+    # Release any display and its resources kept from an earlier run.
+    if supervisor.runtime.display:
+        supervisor.runtime.display.deinit()
     fb = picodvi.Framebuffer(320, 240,
         clk_dp=board.GP12, clk_dn=board.GP13,
         red_dp=board.GP10, red_dn=board.GP11,
@@ -46,6 +53,8 @@ else:
         blue_dp=board.GP6, blue_dn=board.GP7,
         color_depth=8)
     display = framebufferio.FramebufferDisplay(fb)
+    # Show the REPL and errors on this display.
+    supervisor.runtime.display = display
 
 bitmap = displayio.Bitmap(display.width, display.height, 3)
 

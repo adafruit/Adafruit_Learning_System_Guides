@@ -57,7 +57,12 @@ BLACK = picogame.rgb565(0, 0, 0)
 WHITE = picogame.rgb565(255, 255, 255)
 STATUS_BG = picogame.rgb565(0, 0, 80)
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
+# The built-in display uses the DVI pins, so release it too.
+if board.DISPLAY:
+    board.DISPLAY.deinit()
 framebuffer = picodvi.Framebuffer(
     WIDTH,
     HEIGHT,
