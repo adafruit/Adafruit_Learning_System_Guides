@@ -10,7 +10,7 @@ D10, DC D9; card CS D4. The touch controller (STMPE610, CS D8) is not used.
 Needs adafruit_ili9341 in lib/.
 """
 import board
-import displayio
+import supervisor
 import fourwire
 
 # pylint: disable=import-outside-toplevel
@@ -25,10 +25,15 @@ ROTATION = 0               # 0: landscape as the driver sets it; 180: upside dow
 def open_display(width, height):
     """The display, which only refreshes when told to (as the DVI one)."""
     import adafruit_ili9341
-    displayio.release_displays()
+    # Release any display and its resources kept from an earlier run.
+    if supervisor.runtime.display:
+        supervisor.runtime.display.deinit()
     bus = fourwire.FourWire(board.SPI(), command=TFT_DC, chip_select=TFT_CS, baudrate=BAUDRATE)
-    return adafruit_ili9341.ILI9341(bus, width=width, height=height, rotation=ROTATION,
-                                    auto_refresh=False)
+    display = adafruit_ili9341.ILI9341(bus, width=width, height=height, rotation=ROTATION,
+                                       auto_refresh=False)
+    # Show the REPL and errors on this display.
+    supervisor.runtime.display = display
+    return display
 
 
 def sd_card():

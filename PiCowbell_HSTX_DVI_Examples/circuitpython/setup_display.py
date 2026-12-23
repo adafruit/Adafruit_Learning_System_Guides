@@ -2,7 +2,6 @@
 #
 # SPDX-License-Identifier: MIT
 import supervisor
-import displayio
 import picodvi
 import framebufferio
 import board
@@ -10,7 +9,6 @@ import board
 def setup_display():
     # Skip if the display is already initialized
     if supervisor.runtime.display is None:
-        displayio.release_displays()
         fb = picodvi.Framebuffer(320, 240,
             clk_dp=board.GP14, clk_dn=board.GP15,
             red_dp=board.GP12, red_dn=board.GP13,

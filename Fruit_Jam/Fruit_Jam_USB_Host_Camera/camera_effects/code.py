@@ -62,7 +62,12 @@ KEYS_SHUTTER = (" ", "\r", "\n")
 # 0 comes after 9, like on the keyboard.
 KEYS_NUMBER = "1234567890"
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
+# The built-in display uses the DVI pins, so release it too.
+if board.DISPLAY:
+    board.DISPLAY.deinit()
 framebuffer = picodvi.Framebuffer(
     WIDTH,
     HEIGHT,

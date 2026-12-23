@@ -2488,10 +2488,15 @@ class Spectrum:
 def make_framebuffer(width=320, height=240, depth=8):
     """Replace the HDMI display with a raw picodvi framebuffer that zx_render writes into."""
     import board
-    import displayio
     import picodvi
+    import supervisor
 
-    displayio.release_displays()
+    # Release any display and its resources kept from an earlier run.
+    if supervisor.runtime.display:
+        supervisor.runtime.display.deinit()
+    # The built-in display uses the DVI pins, so release it too.
+    if board.DISPLAY:
+        board.DISPLAY.deinit()
     return picodvi.Framebuffer(
         width,
         height,

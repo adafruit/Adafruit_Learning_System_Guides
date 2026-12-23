@@ -4,6 +4,7 @@
 
 import board
 import displayio
+import supervisor
 import i2cdisplaybus
 import adafruit_displayio_ssd1306
 import terminalio
@@ -14,12 +15,16 @@ from adafruit_display_text import label
 font = terminalio.FONT
 
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 i2c = board.I2C()  # uses board.SCL and board.SDA
 # i2c = board.STEMMA_I2C()  # For using the built-in STEMMA QT connector on a microcontroller
 display_bus = i2cdisplaybus.I2CDisplayBus(i2c, device_address=0x3c)
 oled = adafruit_displayio_ssd1306.SSD1306(display_bus, width=128, height=32)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = oled
 
 rtc = adafruit_ds3231.DS3231(i2c)
 

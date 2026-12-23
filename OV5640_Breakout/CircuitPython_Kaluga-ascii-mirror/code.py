@@ -16,13 +16,14 @@ import sys
 
 import board
 import keypad
-import displayio
+import supervisor
 import espcamera
 import espidf
 
 # The demo runs very slowly if the LCD display is enabled!
 # It's intended to be viewed on the REPL on a host computer
-displayio.release_displays()
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 if espidf.get_reserved_psram() < 1047586:
     print("""Place the following line in CIRCUITPY/settings.toml, then hard-reset the board:

@@ -14,7 +14,7 @@ import adafruit_imageload
 import adafruit_ntp
 import board
 import busdisplay
-import displayio
+import supervisor
 import fourwire
 import rtc
 import socketpool
@@ -58,9 +58,14 @@ CHIP_SELECTS = (
     board.CS8,
     board.CS9,
 )
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 # Release the nine independent board displays before reusing their pins. SPI and
 # TFT_DC_DIO are existing board-owned objects, so they are not re-claimed.
-displayio.release_displays()
+for builtin_display in board.DISPLAYS:
+    if builtin_display:
+        builtin_display.deinit()
 spi1 = board.SPI()
 spi2 = board.SPI2()
 
@@ -87,6 +92,8 @@ for index, chip_select in enumerate(CHIP_SELECTS):
         native_frames_per_second=60,
     )
     displays.append(display)
+# Show the REPL and errors on the center display.
+supervisor.runtime.display = displays[4]
 
 for backlight in board.BACKLIGHTS:
     backlight.value = True

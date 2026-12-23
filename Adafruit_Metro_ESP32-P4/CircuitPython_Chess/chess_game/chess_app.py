@@ -26,7 +26,6 @@ import gc
 import os
 import time
 
-import displayio
 import microcontroller
 import supervisor
 
@@ -102,7 +101,9 @@ def start_display():
     import framebufferio
     import mipidsi
 
-    displayio.release_displays()
+    # Release any display and its resources kept from an earlier run.
+    if supervisor.runtime.display:
+        supervisor.runtime.display.deinit()
     bus = mipidsi.Bus(
         minimum_frequency=adafruit_ili9881.RaspberryPiTouchDisplay2.MINIMUM_BUS_FREQUENCY,
         num_lanes=2,
@@ -130,7 +131,9 @@ def start_display_shield():
     import board
     import fourwire
 
-    displayio.release_displays()
+    # Release any display and its resources kept from an earlier run.
+    if supervisor.runtime.display:
+        supervisor.runtime.display.deinit()
     bus = fourwire.FourWire(
         board.SPI(), command=board.D9, chip_select=board.D10, baudrate=SHIELD_SPI_HZ
     )

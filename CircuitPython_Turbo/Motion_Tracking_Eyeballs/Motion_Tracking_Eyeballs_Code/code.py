@@ -8,7 +8,7 @@ import gc
 import time
 
 import board
-import displayio
+import supervisor
 import picodvi
 
 import eye_motion
@@ -34,7 +34,12 @@ GAZE_RANGE = 1.0  # less than 1.0 keeps the eyes away from the extremes
 REPORT_SECONDS = 4  # 0 for no timing reports
 
 # --- Display and eyes ---
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
+# The built-in display uses the DVI pins, so release it too.
+if board.DISPLAY:
+    board.DISPLAY.deinit()
 framebuffer = picodvi.Framebuffer(
     320,
     240,

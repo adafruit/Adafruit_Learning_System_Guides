@@ -10,10 +10,13 @@
 
 import board
 import displayio
+import supervisor
 import framebufferio
 import rgbmatrix
 
-displayio.release_displays() # Release current display, we'll create our own
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 # Create RGB matrix object for a chain of four 64x32 matrices tiled into
 # a single 128x64 pixel display -- two matrices across, two down, with the
@@ -42,6 +45,8 @@ MATRIX = rgbmatrix.RGBMatrix(
 # Associate matrix with a Display to use displayio features
 DISPLAY = framebufferio.FramebufferDisplay(MATRIX, auto_refresh=False,
                                            rotation=0)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = DISPLAY
 
 # Load BMP image, create Group and TileGrid to hold it
 FILENAME = "wales.bmp"

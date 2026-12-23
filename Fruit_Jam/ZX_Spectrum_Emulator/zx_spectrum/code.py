@@ -89,11 +89,10 @@ if tape_in is not None:
         if fb is not None and fb.color_depth == 16 and 8 in DEPTHS:
             # make room with an 8-bit framebuffer (also replaces a reused boot display)
             print("tape in: not enough SRAM next to a 16-bit framebuffer; using 8-bit")
-            import displayio
-
             if audio is not None:
                 audio.deinit()
-            displayio.release_displays()
+            if supervisor.runtime.display:
+                supervisor.runtime.display.deinit()
             try:
                 fb.deinit()
             except Exception:  # pylint: disable=broad-except

@@ -24,7 +24,6 @@ def open_hdmi(width=320, height=240, audio=True, depths=(16, 8)):
     depths: colour depths to try for a new framebuffer, in order (8-bit RGB332 needs 76.8 KB
     less SRAM than 16-bit; code.py falls back to it to make room for the cassette
     input). The boot display is reused only if 16 is in depths."""
-    import displayio
     import picodvi
     import supervisor
 
@@ -53,7 +52,12 @@ def open_hdmi(width=320, height=240, audio=True, depths=(16, 8)):
         return f, d, a
     import board
 
-    displayio.release_displays()
+    # Release any display and its resources kept from an earlier run.
+    if supervisor.runtime.display:
+        supervisor.runtime.display.deinit()
+    # The built-in display uses the DVI pins, so release it too.
+    if board.DISPLAY:
+        board.DISPLAY.deinit()
     fb = None
     for depth in depths:
         try:

@@ -14,6 +14,7 @@ import board
 import busio
 import digitalio
 import displayio
+import supervisor
 import framebufferio
 import mipidsi
 import terminalio
@@ -286,7 +287,9 @@ def measure_floor(uart, stream):
 
 def main():
     # pylint: disable=too-many-locals, too-many-statements
-    displayio.release_displays()
+    # Release any display and its resources kept from an earlier run.
+    if supervisor.runtime.display:
+        supervisor.runtime.display.deinit()
     bus = mipidsi.Bus(
         minimum_frequency=adafruit_ili9881.RaspberryPiTouchDisplay2.MINIMUM_BUS_FREQUENCY,
         num_lanes=2,
@@ -297,6 +300,8 @@ def main():
     display = framebufferio.FramebufferDisplay(
         panel, rotation=ROTATION, auto_refresh=False
     )
+    # Show the REPL and errors on this display.
+    supervisor.runtime.display = display
 
     uart = busio.UART(
         tx=board.C6_TX,

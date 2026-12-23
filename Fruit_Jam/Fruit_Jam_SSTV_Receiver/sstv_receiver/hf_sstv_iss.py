@@ -86,7 +86,6 @@ import json
 import math
 import board
 import busio
-import displayio
 import keypad
 import supervisor
 import usb.core
@@ -180,7 +179,8 @@ def shared_i2c():
     if _i2c is None:
         # A display from before a soft reload still holds the bus (and the
         # board starts with an HDMI framebuffer): release them first.
-        displayio.release_displays()
+        if supervisor.runtime.display:
+            supervisor.runtime.display.deinit()
         try:
             _i2c = busio.I2C(board.SCL, board.SDA, frequency=I2C_FREQUENCY)
         except ValueError:

@@ -11,14 +11,19 @@ import audiocore
 import audiomixer
 import audiospeed
 import board
-import displayio
+import supervisor
 import picodvi
 
 WAV_FILE = "/laugh-stereo-11k.wav"  # path to the WAV file on CIRCUITPY
 DVI_RATE = 48000                    # the only rate DVI audio accepts
 VOLUME = 0.15                       # 0.0 = silent, 1.0 = full, up this if low volumme
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
+# The built-in display uses the DVI pins, so release it too.
+if board.DISPLAY:
+    board.DISPLAY.deinit()
 fb = picodvi.Framebuffer(320, 240, clk_dp=board.CKP, clk_dn=board.CKN,
                          red_dp=board.D0P, red_dn=board.D0N,
                          green_dp=board.D1P, green_dn=board.D1N,

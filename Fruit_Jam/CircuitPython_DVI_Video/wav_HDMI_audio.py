@@ -7,12 +7,17 @@
 import time
 import audiocore
 import board
-import displayio
+import supervisor
 import picodvi
 
 WAV_FILE = "/piano.wav"  # path to a 48kHz WAV file on the CIRCUITPY drive
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
+# The built-in display uses the DVI pins, so release it too.
+if board.DISPLAY:
+    board.DISPLAY.deinit()
 fb = picodvi.Framebuffer(320, 240, clk_dp=board.CKP, clk_dn=board.CKN,
                          red_dp=board.D0P, red_dn=board.D0N,
                          green_dp=board.D1P, green_dn=board.D1N,

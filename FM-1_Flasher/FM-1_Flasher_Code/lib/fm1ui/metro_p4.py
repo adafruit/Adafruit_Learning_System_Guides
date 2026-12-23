@@ -58,12 +58,17 @@ def _started():
 
 def display_setup():
     import adafruit_ili9341
-    displayio.release_displays()
+    # Release any display and its resources kept from an earlier run.
+    if supervisor.runtime.display:
+        supervisor.runtime.display.deinit()
     spi = board.SPI()
     # 80 MHz: clean on the shield, and scrolling pages need it (29 fps, not
     # 22 at 40 MHz; tools/device/metro_spike_scroll.py).
     bus = fourwire.FourWire(spi, command=board.D9, chip_select=board.D10, baudrate=80_000_000)
-    return adafruit_ili9341.ILI9341(bus, width=W, height=H, auto_refresh=False), spi
+    display = adafruit_ili9341.ILI9341(bus, width=W, height=H, auto_refresh=False)
+    # Show the REPL and errors on this display.
+    supervisor.runtime.display = display
+    return display, spi
 
 
 def _show_splash(display):

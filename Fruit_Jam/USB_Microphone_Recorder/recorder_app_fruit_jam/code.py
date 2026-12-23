@@ -265,7 +265,8 @@ def ramp_colour(level):
 def start_display():
     # The Fruit Jam starts with its HDMI output, and a TFT from before a
     # reload still holds the SPI bus: release them first.
-    displayio.release_displays()
+    if supervisor.runtime.display:
+        supervisor.runtime.display.deinit()
     bus = fourwire.FourWire(
         board.SPI(),
         command=TFT_DC,

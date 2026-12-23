@@ -8,7 +8,6 @@ be in the RP2350's internal RAM. The display also works with nothing
 plugged into the DVI port, for instance for the web workflow display mirror at /cp/display/.
 """
 
-import displayio
 import supervisor
 
 W, H = 320, 240
@@ -23,7 +22,12 @@ def setup_display():
     import framebufferio  # pylint: disable=import-outside-toplevel
     import picodvi  # pylint: disable=import-outside-toplevel
 
-    displayio.release_displays()
+    # Release any display and its resources kept from an earlier run.
+    if supervisor.runtime.display:
+        supervisor.runtime.display.deinit()
+    # The built-in display uses the DVI pins, so release it too.
+    if board.DISPLAY:
+        board.DISPLAY.deinit()
     fb = picodvi.Framebuffer(
         W,
         H,
