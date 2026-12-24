@@ -13,13 +13,18 @@ import digitalio
 import adafruit_ov5640
 import adafruit_st7789
 import displayio
+import supervisor
 import fourwire
 
 # Set up the display (You must customize this block for your display!)
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 spi = busio.SPI(clock=board.GP2, MOSI=board.GP3)
 display_bus = fourwire.FourWire(spi, command=board.GP0, chip_select=board.GP1, reset=None)
 display = adafruit_st7789.ST7789(display_bus, width=240, height=240, rowstart=80, rotation=0)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 print("construct bus")
 bus = busio.I2C(board.GP9, board.GP8)

@@ -14,6 +14,7 @@ import rotaryio
 from digitalio import DigitalInOut, Pull
 import displayio
 import fourwire
+import supervisor
 from adafruit_display_text import label
 from adafruit_display_shapes.rect import Rect
 import terminalio
@@ -29,7 +30,9 @@ import adafruit_midi
 from adafruit_midi.note_on import NoteOn
 from adafruit_midi.note_off import NoteOff
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 DEBUG = False  # turn on print debugging messages
 ITSY_TYPE = 0  # Pick your ItsyBitsy: 0=M4, 1=RP2040
@@ -92,6 +95,8 @@ spi = board.SPI()
 display_bus = fourwire.FourWire(spi, command=OLED_DC, chip_select=OLED_CS,
                                  reset=OLED_RST, baudrate=30_000_000)
 display = adafruit_displayio_ssd1306.SSD1306(display_bus, width=128, height=64)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 # Create display group
 group = displayio.Group()

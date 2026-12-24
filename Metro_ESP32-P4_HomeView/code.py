@@ -148,7 +148,9 @@ def parse_bands(bands):
 
 
 # ---------- Display and touch ----------
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 i2c = board.I2C()
 bus = mipidsi.Bus(
     minimum_frequency=adafruit_ili9881.RaspberryPiTouchDisplay2.MINIMUM_BUS_FREQUENCY,
@@ -158,6 +160,8 @@ bus = mipidsi.Bus(
 # driver docs), and it's 900 KB less RAM than 24-bit.
 panel = adafruit_ili9881.RaspberryPiTouchDisplay2(bus, i2c, color_depth=16)
 display = framebufferio.FramebufferDisplay(panel, rotation=90)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 # Manual refresh, as Winamp does: the main loop calls display.refresh() REFRESH_FPS
 # times a second, so drawing never competes with touch and audio in between.
 display.auto_refresh = False

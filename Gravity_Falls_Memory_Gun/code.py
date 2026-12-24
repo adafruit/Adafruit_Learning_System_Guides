@@ -9,6 +9,7 @@ import audiobusio
 from digitalio import DigitalInOut, Direction
 import displayio
 import i2cdisplaybus
+import supervisor
 from adafruit_bitmap_font import bitmap_font
 from adafruit_display_text import label
 import adafruit_displayio_ssd1306
@@ -17,7 +18,9 @@ import vectorio
 import keypad
 
 #display setup
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 # enable external power pin
 # provides power to the external components
 external_power = DigitalInOut(board.EXTERNAL_POWER)
@@ -36,6 +39,8 @@ display_bus = i2cdisplaybus.I2CDisplayBus(i2c, device_address=0x3D, reset=oled_r
 WIDTH = 128
 HEIGHT = 64
 display = adafruit_displayio_ssd1306.SSD1306(display_bus, width=WIDTH, height=HEIGHT)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 # trigger button
 switch = keypad.Keys((board.EXTERNAL_BUTTON,), value_when_pressed=False, pull=True)

@@ -9,15 +9,20 @@ import adafruit_st7789
 import displayio
 import fourwire
 import neopixel
+import supervisor
 from rainbowio import colorwheel
 from adafruit_display_text import label
 from adafruit_ticks import ticks_ms, ticks_add, ticks_diff
 from font_orbitron_bold_webfont_36 import FONT as orbitron_font
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 spi = busio.SPI(clock=board.GP18, MOSI=board.GP19)
 display_bus = fourwire.FourWire(spi, command=board.GP20, chip_select=board.GP21, reset=None)
 display = adafruit_st7789.ST7789(display_bus, width=240, height=240, rowstart=80, rotation=0)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 group = displayio.Group()
 text = label.Label(orbitron_font, text="0V", color=0xFF0000)

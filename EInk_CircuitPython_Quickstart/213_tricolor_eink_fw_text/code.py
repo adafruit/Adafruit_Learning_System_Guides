@@ -18,6 +18,7 @@ Supported products:
 import time
 import board
 import displayio
+import supervisor
 import fourwire
 import adafruit_il0373
 import terminalio
@@ -33,8 +34,9 @@ RED = 0xFF0000
 FOREGROUND_COLOR = RED
 BACKGROUND_COLOR = WHITE
 
-# Used to ensure the display is free in CircuitPython
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 # Define the pins needed for display use
 # This pinout is for a Feather M4 and may be different for other boards

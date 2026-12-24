@@ -10,7 +10,7 @@ Receive and display messages from the spirits.
 # pylint: disable=import-error, invalid-name
 
 from os import getenv
-import displayio
+import supervisor
 import fourwire
 import board
 from digitalio import DigitalInOut
@@ -40,7 +40,9 @@ if None in [ssid, password, aio_username, aio_key]:
 
 
 # 3.5" TFT Featherwing is 480x320
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 DISPLAY_WIDTH = 480
 DISPLAY_HEIGHT = 320
 
@@ -50,6 +52,8 @@ tft_cs = board.D9
 tft_dc = board.D10
 display_bus = fourwire.FourWire(spi, command=tft_dc, chip_select=tft_cs)
 display = HX8357(display_bus, width=DISPLAY_WIDTH, height=DISPLAY_HEIGHT)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 display.rotation = 0
 _touch_flip = (False, True)
 

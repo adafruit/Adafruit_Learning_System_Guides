@@ -336,10 +336,14 @@ def build_indicator(motion_kind):
 
 
 # --- Hardware setup ---
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 spi = board.SPI()
 display_bus = fourwire.FourWire(spi, command=board.D10, chip_select=board.D9)
 display = HX8357(display_bus, width=480, height=320)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 root = displayio.Group()
 display.root_group = root
 

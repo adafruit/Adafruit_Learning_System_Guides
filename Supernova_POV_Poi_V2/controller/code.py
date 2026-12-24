@@ -59,6 +59,7 @@ import time
 import board
 import digitalio
 import displayio
+import supervisor
 import terminalio
 
 from micropython import const
@@ -140,7 +141,9 @@ def clamp(value, low, high):
 # DISPLAY / SPI
 # ===========================================================================
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 # The RFM69 and TFT share the SPI bus. Keep the radio deselected while
 # the display is initialized.
@@ -171,6 +174,8 @@ display = adafruit_hx8357.HX8357(
     height=320,
     rotation=0,
 )
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 
 # ===========================================================================

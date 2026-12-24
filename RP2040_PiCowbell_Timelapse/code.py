@@ -14,6 +14,7 @@ import busio
 from adafruit_ticks import ticks_ms, ticks_add, ticks_diff
 import displayio
 import fourwire
+import supervisor
 from adafruit_neokey.neokey1x4 import NeoKey1x4
 import adafruit_st7789
 from adafruit_display_text import label
@@ -21,8 +22,9 @@ from adafruit_bitmap_font import bitmap_font
 import adafruit_ov5640
 
 gc.collect()
-# Release any resources currently in use for the displays
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 gc.collect()
 print("Initializing SD card")
 spi = busio.SPI(clock=board.GP18, MOSI=board.GP19, MISO=board.GP16)
@@ -36,6 +38,8 @@ tft_cs = board.GP21
 tft_dc = board.GP20
 display_bus = fourwire.FourWire(spi, command=tft_dc, chip_select=tft_cs, reset=None)
 display = adafruit_st7789.ST7789(display_bus, width=240, height=240, rowstart=80, rotation=0)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 gc.collect()
 splash = displayio.Group()

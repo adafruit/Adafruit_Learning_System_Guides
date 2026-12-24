@@ -30,6 +30,7 @@ import digitalio
 import displayio
 import microcontroller
 import neopixel
+import supervisor
 import terminalio
 from adafruit_debouncer import Debouncer
 from adafruit_bitmap_font import bitmap_font
@@ -39,7 +40,9 @@ from fourwire import FourWire
 import mesh_icons
 import mesh_weather
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 # --- settings ---------------------------------------------------------
 

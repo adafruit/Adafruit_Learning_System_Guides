@@ -5,11 +5,14 @@ import board
 from adafruit_simplemath import map_range
 import displayio
 import fourwire
+import supervisor
 from adafruit_seesaw.seesaw import Seesaw
 import adafruit_imageload
 from adafruit_st7789 import ST7789
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 i2c = board.I2C()  # uses board.SCL and board.SDA
 # i2c = board.STEMMA_I2C()  # For using the built-in STEMMA QT connector on a microcontroller
@@ -23,6 +26,8 @@ display_bus = fourwire.FourWire(
 )
 
 display = ST7789(display_bus, width=280, height=240, rowstart=20, rotation=270)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 screen = displayio.Group()  # Create a Group to hold content
 display.root_group = screen  # Add it to the Display

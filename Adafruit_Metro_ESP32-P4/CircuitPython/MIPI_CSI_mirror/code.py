@@ -10,6 +10,7 @@ camera frame is copied straight to the screen.
 
 import board
 import displayio
+import supervisor
 import framebufferio
 import mipidsi
 import mipicsi
@@ -19,7 +20,9 @@ import adafruit_ili9881
 
 import adafruit_ov5647
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 i2c = board.I2C()
 
 bus = mipidsi.Bus(
@@ -28,6 +31,8 @@ bus = mipidsi.Bus(
 )
 panel = adafruit_ili9881.RaspberryPiTouchDisplay2(bus, board.I2C())
 display = framebufferio.FramebufferDisplay(panel)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 sensor = adafruit_ov5647.OV5647(i2c, reset_pin=board.CAMERA_RESET)
 sensor.mode = adafruit_ov5647.Mode.R640X480

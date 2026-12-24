@@ -12,11 +12,14 @@ import adafruit_ahtx0
 # OLED
 import displayio
 import i2cdisplaybus
+import supervisor
 import terminalio
 from adafruit_display_text import label
 import adafruit_displayio_ssd1306
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 i2c = busio.I2C(board.SCL, board.SDA, frequency=100000)
 
@@ -28,6 +31,8 @@ aht20 = adafruit_ahtx0.AHTx0(i2c)
 #OLED
 display_bus = i2cdisplaybus.I2CDisplayBus(i2c, device_address=0x3C)
 display = adafruit_displayio_ssd1306.SSD1306(display_bus, width=128, height=32)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 # Make the display context
 splash = displayio.Group()

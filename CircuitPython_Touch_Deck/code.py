@@ -7,6 +7,7 @@ This version runs on Feather RP2040 with a 3.5" FeatherWing
 
 import time
 import displayio
+import supervisor
 import terminalio
 from adafruit_display_text import bitmap_label
 from adafruit_displayio_layout.layouts.grid_layout import GridLayout
@@ -30,9 +31,13 @@ from touch_deck_layers import (
 time.sleep(3)
 
 # display and touchscreen initialization
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 tft_featherwing = tft_featherwing_35.TFTFeatherWing35()
 display = tft_featherwing.display
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 touchscreen = tft_featherwing.touchscreen
 
 # HID setup

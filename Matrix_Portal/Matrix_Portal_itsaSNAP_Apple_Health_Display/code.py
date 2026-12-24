@@ -53,7 +53,7 @@ for label_idx in range(3):
     group.append(value_label)
 
 # Add the group to the display
-matrixportal.display.show(group)
+matrixportal.display.root_group = group
 
 # Define feed keys for your data
 TITLES = ["STEPS", "WORKOUTS", "MILES"]

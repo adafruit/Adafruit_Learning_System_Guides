@@ -33,7 +33,12 @@ NAME_SELECTED = 0xFFE040
 NOTE = 0x8090A0
 HIGHLIGHT = 0x203060
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
+# The built-in display uses the DVI pins, so release it too.
+if board.DISPLAY:
+    board.DISPLAY.deinit()
 framebuffer = picodvi.Framebuffer(
     320,
     240,
@@ -48,6 +53,8 @@ framebuffer = picodvi.Framebuffer(
     color_depth=16,
 )
 display = framebufferio.FramebufferDisplay(framebuffer, auto_refresh=True)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 root = displayio.Group()
 highlight_palette = displayio.Palette(1)

@@ -7,11 +7,14 @@ from adafruit_debouncer import Debouncer
 import digitalio
 import displayio
 import i2cdisplaybus
+import supervisor
 from adafruit_display_text import label
 import adafruit_displayio_ssd1306
 from adafruit_bitmap_font import bitmap_font
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 # Set up button pins
 pin_a = digitalio.DigitalInOut(board.D9)
@@ -38,6 +41,8 @@ i2c = board.I2C()  # uses board.SCL and board.SDA
 # i2c = board.STEMMA_I2C()  # For using the built-in STEMMA QT connector on a microcontroller
 display_bus = i2cdisplaybus.I2CDisplayBus(i2c, device_address=0x3C)
 display = adafruit_displayio_ssd1306.SSD1306(display_bus, width=128, height=32)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 group = displayio.Group()
 display.root_group = group
 

@@ -11,6 +11,7 @@ import busio
 import board
 import microcontroller
 import displayio
+import supervisor
 import i2cdisplaybus
 import terminalio
 from adafruit_display_text import label
@@ -43,7 +44,9 @@ def c_to_f(temp):
     return temp_f
 
 #  i2c display setup
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 oled_reset = board.GP9
 
 # STEMMA I2C on picowbell
@@ -55,6 +58,8 @@ HEIGHT = 64
 offset_y = 5
 
 display = adafruit_displayio_ssd1306.SSD1306(display_bus, width=WIDTH, height=HEIGHT)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 # default display group
 splash = displayio.Group()

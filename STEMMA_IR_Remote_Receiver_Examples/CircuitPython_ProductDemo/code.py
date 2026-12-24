@@ -6,7 +6,7 @@
 
 import board
 import terminalio
-import displayio
+import supervisor
 import digitalio
 import pulseio
 import adafruit_irremote
@@ -17,7 +17,9 @@ except ImportError:
 from adafruit_display_text import label
 from adafruit_st7789 import ST7789
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 # TFT display setup
 spi = board.SPI()
@@ -27,6 +29,8 @@ display_bus = FourWire(spi, command=tft_dc, chip_select=tft_cs)
 display = ST7789(
     display_bus, rotation=270, width=240, height=135, rowstart=40, colstart=53
 )
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 # Enable the display backlight
 backlight = board.TFT_BACKLIGHT  # Adjust to your backlight pin

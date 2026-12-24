@@ -16,7 +16,7 @@ from adafruit_display_analogclock import AnalogClock
 from adafruit_gc9a01a import GC9A01A
 import rtc
 import socketpool
-import displayio
+import supervisor
 from fourwire import FourWire
 import adafruit_ntp
 import wifi
@@ -65,9 +65,13 @@ spi = board.SPI()
 tft_cs = board.TX
 tft_dc = board.RX
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 display_bus = FourWire(spi, command=tft_dc, chip_select=tft_cs, reset=None)
 display = GC9A01A(display_bus, width=240, height=240)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 display.rotation = 90
 
 # Sync time from NTP server

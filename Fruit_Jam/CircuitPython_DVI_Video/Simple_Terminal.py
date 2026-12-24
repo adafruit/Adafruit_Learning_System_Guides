@@ -12,11 +12,17 @@
 
 import board
 import displayio
+import supervisor
 import terminalio
 import picodvi
 import framebufferio
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
+# The built-in display uses the DVI pins, so release it too.
+if board.DISPLAY:
+    board.DISPLAY.deinit()
 # Set up a 320x240x8 bit display space
 fb = picodvi.Framebuffer(320, 240, clk_dp=board.CKP, clk_dn=board.CKN,
                          red_dp=board.D0P, red_dn=board.D0N,
@@ -24,6 +30,8 @@ fb = picodvi.Framebuffer(320, 240, clk_dp=board.CKP, clk_dn=board.CKN,
                          blue_dp=board.D2P, blue_dn=board.D2N,
                          color_depth=8)
 display = framebufferio.FramebufferDisplay(fb)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 group = displayio.Group()
 display.root_group = group

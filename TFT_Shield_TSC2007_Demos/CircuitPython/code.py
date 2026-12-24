@@ -10,12 +10,14 @@ Pinouts are for the 2.8" TFT Shield
 import os
 import board
 import displayio
+import supervisor
 import fourwire
 import adafruit_ili9341
 import adafruit_tsc2007
 
-# Release any resources currently in use for the displays
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 # Use Hardware SPI
 spi = board.SPI()
@@ -32,6 +34,8 @@ display_height = 240
 
 display_bus = fourwire.FourWire(spi, command=tft_dc, chip_select=tft_cs)
 display = adafruit_ili9341.ILI9341(display_bus, width=display_width, height=display_height)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 i2c = board.I2C()
 

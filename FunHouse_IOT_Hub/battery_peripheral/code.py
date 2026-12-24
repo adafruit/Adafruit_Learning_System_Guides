@@ -27,6 +27,7 @@ from adafruit_io.adafruit_io import IO_MQTT
 
 import displayio
 import i2cdisplaybus
+import supervisor
 import terminalio
 from adafruit_display_text import label
 import adafruit_displayio_ssd1306
@@ -46,7 +47,9 @@ if None in [ssid, password, aio_username, aio_key]:
         "'ADAFRUIT_AIO_USERNAME' and 'ADAFRUIT_AIO_KEY' at a minimum."
     )
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 ### WiFi ###
 
@@ -117,6 +120,8 @@ HEIGHT = 32
 BORDER = 2
 
 display = adafruit_displayio_ssd1306.SSD1306(display_bus, width=WIDTH, height=HEIGHT)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 splash = displayio.Group()
 display.root_group = splash

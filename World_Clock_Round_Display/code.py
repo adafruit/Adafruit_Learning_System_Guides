@@ -7,6 +7,7 @@ import os
 import time
 import board
 import displayio
+import supervisor
 import fourwire
 from adafruit_gc9a01a import GC9A01A
 import wifi
@@ -19,7 +20,9 @@ wifi.radio.connect(ssid=os.getenv('CIRCUITPY_WIFI_SSID'),
 pool = adafruit_connection_manager.get_radio_socketpool(wifi.radio)
 ntp = adafruit_ntp.NTP(pool, tz_offset=0, cache_seconds=3600)
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 spi = board.SPI()
 tft_cs = board.TX
 tft_dc = board.RX
@@ -29,6 +32,8 @@ display_bus = fourwire.FourWire(
 )
 
 display = GC9A01A(display_bus, width=240, height=240, auto_refresh=False)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 world = displayio.OnDiskBitmap("/world.bmp")
 

@@ -11,6 +11,7 @@ import usb.core
 import keypad
 import board
 import displayio
+import supervisor
 import terminalio
 
 from adafruit_display_text import label
@@ -18,12 +19,16 @@ from i2cdisplaybus import I2CDisplayBus
 
 import adafruit_displayio_sh1107
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 # init display
 i2c = board.I2C()
 display_bus = I2CDisplayBus(i2c, device_address=0x3C)
 display = adafruit_displayio_sh1107.SH1107(display_bus, width=128, height=64)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 # text groups
 main = displayio.Group()

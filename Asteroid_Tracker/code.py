@@ -10,6 +10,7 @@ import wifi
 import socketpool
 import microcontroller
 import displayio
+import supervisor
 from adafruit_display_text.bitmap_label import Label
 from adafruit_bitmap_font import bitmap_font
 import adafruit_imageload
@@ -40,10 +41,14 @@ tft_cs = board.TX
 tft_dc = board.RX
 tft_reset = None
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 display_bus = FourWire(spi, command=tft_dc, chip_select=tft_cs, reset=tft_reset)
 display = GC9A01A(display_bus, width=240, height=240, auto_refresh=False)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 main_group = displayio.Group()
 display.root_group = main_group

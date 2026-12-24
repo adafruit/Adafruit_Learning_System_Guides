@@ -10,6 +10,7 @@ import math
 from random import randint
 import time
 import displayio
+import supervisor
 import fourwire
 import board
 import vectorio
@@ -24,7 +25,9 @@ from adafruit_display_shapes.roundrect import RoundRect
 from adafruit_display_shapes.triangle import Triangle
 from adafruit_display_shapes.line import Line
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 spi = board.SPI()
 tft_cs = board.D5
@@ -35,6 +38,8 @@ display_bus = fourwire.FourWire(
 )
 
 display = ST7789(display_bus, rotation=180, width=135, height=240, rowstart=40, colstart=53)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 bitmap = displayio.Bitmap(display.width, display.height, 3)
 

@@ -14,6 +14,7 @@ import bitmaptools
 from adafruit_gc9a01a import GC9A01A
 import adafruit_imageload
 import displayio
+import supervisor
 from fourwire import FourWire
 
 
@@ -66,9 +67,13 @@ timestamp = time.monotonic_ns()  # used to tune the frequency to approx 100 Hz
 spi = board.SPI()
 tft_cs = board.TX
 tft_dc = board.RX
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 display_bus = FourWire(spi, command=tft_dc, chip_select=tft_cs, reset=None)
 display = GC9A01A(display_bus, width=240, height=240)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 display.rotation = 90
 
 # group to hold all of our visual elements

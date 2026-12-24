@@ -18,6 +18,7 @@ import displayio
 import framebufferio
 import microcontroller
 import sharpdisplay
+import supervisor
 import terminalio
 
 try:
@@ -25,11 +26,13 @@ try:
 except ImportError:
     usb_hid = None
 
-# Initialize the display, cleaning up after a display from the previous
-# run if necessary
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 framebuffer = sharpdisplay.SharpMemoryFramebuffer(board.SPI(), board.RX, 400, 240)
 display = framebufferio.FramebufferDisplay(framebuffer, auto_refresh=False)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 def extraprec(add=8, num=0, den=1):
     def inner(fn):

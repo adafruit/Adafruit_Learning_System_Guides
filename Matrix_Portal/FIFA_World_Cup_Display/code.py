@@ -13,6 +13,7 @@ import adafruit_display_text.label
 import board
 import terminalio
 import displayio
+import supervisor
 import framebufferio
 import rgbmatrix
 import microcontroller
@@ -20,7 +21,9 @@ from adafruit_ticks import ticks_ms, ticks_add, ticks_diff
 from adafruit_datetime import datetime, timedelta
 import neopixel
 
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 # font color for text on matrix
 font_color = 0xFFFFFF
@@ -63,6 +66,8 @@ matrix = rgbmatrix.RGBMatrix(
     doublebuffer=False
 )
 display = framebufferio.FramebufferDisplay(matrix)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 # connect to WIFI
 wifi.radio.connect(os.getenv("CIRCUITPY_WIFI_SSID"), os.getenv("CIRCUITPY_WIFI_PASSWORD"))
 print(f"Connected to {os.getenv('CIRCUITPY_WIFI_SSID')}")

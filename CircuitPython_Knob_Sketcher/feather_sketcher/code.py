@@ -9,6 +9,7 @@
 import time
 import board
 import displayio
+import supervisor
 import fourwire
 import digitalio
 import analogio
@@ -50,7 +51,9 @@ pen_switch = digitalio.DigitalInOut(PEN_SWITCH)
 pen_switch.switch_to_input(pull=digitalio.Pull.UP)
 
 # set up display
-displayio.release_displays()
+# Release any display and its resources kept from an earlier run.
+if supervisor.runtime.display:
+    supervisor.runtime.display.deinit()
 
 spi = board.SPI()
 tft_cs = board.D9
@@ -60,6 +63,8 @@ display_bus = fourwire.FourWire(
     spi, command=tft_dc, chip_select=tft_cs, reset=tft_rst
 )
 display = adafruit_ili9341.ILI9341(display_bus, width=DISPLAY_WIDTH, height=DISPLAY_HEIGHT)
+# Show the REPL and errors on this display.
+supervisor.runtime.display = display
 
 # add base UI element
 splash = displayio.Group(scale=SKETCH_SCALE)
