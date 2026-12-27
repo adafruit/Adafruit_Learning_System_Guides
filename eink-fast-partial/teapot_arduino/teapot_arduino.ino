@@ -2,17 +2,19 @@
 //
 // SPDX-License-Identifier: MIT
 
-// Spin a teapot animation on the 1.54" 200x200 e-ink display with fast partial
-// updates. The frames are stored as run-length coded XOR deltas (see
-// teapot_frames.h), so no GIF library is needed. Each loop decodes the next
-// delta into a RAM copy of the frame and draws only the bits that changed.
-// displayFast() sends only those pixels.
+// Spin a teapot GIF on the 1.54" 200x200 e-ink display with fast partial
+// updates. The AnimatedGIF library decodes teapot.gif (stored in teapot_gif.h)
+// one line at a time into the display buffer. displayFast() sends only the
+// pixels that changed since the last frame.
+//
+// Needs AnimatedGIF 2.2.3 or later. Version 2.2.0 does not compile on RP2040.
 //
 // Fast updates exceed panel makers' refresh limits, and long-term wear on the
 // panel is unknown.
 
 #include "Adafruit_ThinkInk.h"
-#include "teapot_frames.h"
+#include "teapot_gif.h"
+#include <AnimatedGIF.h>
 
 #if defined(ARDUINO_ADAFRUIT_FEATHER_RP2040_THINKINK)
 #define EPD_DC PIN_EPD_DC       // ThinkInk 24-pin connector DC
@@ -33,62 +35,52 @@
 #define CLEAN_MS 30000UL // full refresh this often
 #define WIPE_FRAMES 8    // frames each wipe spans
 
-#define FRAME_W 200
-#define FRAME_ROW_BYTES 25 // 200 pixels, 8 per byte
-#define FRAME_BYTES (FRAME_ROW_BYTES * FRAME_W)
+ThinkInk_154_Mono_D67 display(EPD_DC, EPD_RESET, EPD_CS, -1, EPD_BUSY, EPD_SPI);
+AnimatedGIF gif;
 
-ThinkInk_154_Mono_D67 display(EPD_DC, EPD_RESET, EPD_CS, -1, EPD_BUSY,
-                              EPD_SPI);
+// Copy of the frame on screen, 1 = white, so only changed pixels are drawn
+uint8_t shown[200][200];
 
 uint32_t last_wipe, last_clean, fps_t0;
 uint16_t fps_frames;
 
-// RAM copy of the frame on screen, row-major, bit 1 = white. The display
-// buffer is protected in the library, so changes are drawn with drawPixel().
-uint8_t frame_buf[FRAME_BYTES];
-uint32_t rle_pos; // read position in teapot_frames
-
-// XOR one delta byte into the frame and draw each bit that flipped.
-void apply_delta(uint16_t k, uint8_t d) {
-  frame_buf[k] ^= d;
-  uint16_t y = k / FRAME_ROW_BYTES;
-  uint16_t x0 = (k % FRAME_ROW_BYTES) * 8;
-  for (uint8_t j = 0; j < 8; j++) {
-    if (d & (0x80 >> j)) {
-      bool white = frame_buf[k] & (0x80 >> j);
-      display.drawPixel(x0 + j, y, white ? EPD_WHITE : EPD_BLACK);
+// AnimatedGIF calls this once per line of the frame. Any palette color
+// brighter than mid gray is drawn white, the rest black.
+void draw_line(GIFDRAW *pDraw) {
+  int y = pDraw->iY + pDraw->y;
+  uint8_t *pixels = pDraw->pPixels;
+  uint16_t *palette = pDraw->pPalette;
+  for (int x = 0; x < pDraw->iWidth; x++) {
+    uint8_t c = pixels[x];
+    if (pDraw->ucHasTransparency && c == pDraw->ucTransparent) {
+      continue; // keep the pixel from the previous frame
     }
-  }
-}
-
-// Decode one XOR delta from teapot_frames and draw it. Each delta is exactly
-// FRAME_BYTES output bytes. Header bit 7 set is a zero run, clear is a literal
-// run. After the last delta, the read position jumps back to the loop start.
-void decode_next_frame() {
-  uint16_t k = 0;
-  while (k < FRAME_BYTES) {
-    uint8_t h = pgm_read_byte(&teapot_frames[rle_pos++]);
-    if (h & 0x80) {
-      k += (h & 0x7F) + 1; // unchanged bytes
-    } else {
-      uint8_t n = h + 1;
-      for (uint8_t i = 0; i < n; i++) {
-        apply_delta(k++, pgm_read_byte(&teapot_frames[rle_pos++]));
-      }
+    uint8_t white = (palette[c] & 0x8000) != 0; // top bit of red
+    int px = pDraw->iX + x;
+    if (shown[y][px] != white) {
+      shown[y][px] = white;
+      display.drawPixel(px, y, white ? EPD_WHITE : EPD_BLACK);
     }
-  }
-  if (rle_pos >= sizeof(teapot_frames)) {
-    rle_pos = TEAPOT_LOOP_OFFSET;
   }
 }
 
 void setup() {
   Serial.begin(115200);
   display.begin(THINKINK_MONO);
+  display.setRotation(1); // turns teapot.gif right side up on this panel
   display.clearBuffer();
-  memset(frame_buf, 0xFF, sizeof(frame_buf)); // all white, like clearBuffer()
-  rle_pos = 0;
-  decode_next_frame(); // frame 0, then the loop starts at delta 1
+  memset(shown, 1, sizeof(shown)); // all white, like clearBuffer()
+
+  gif.begin(GIF_PALETTE_RGB565_LE);
+  if (!gif.open((uint8_t *)teapot_gif, sizeof(teapot_gif), draw_line)) {
+    Serial.println("could not open teapot.gif");
+    while (1) {
+      delay(10);
+    }
+  }
+  gif.playFrame(false, NULL); // frame 0
+
+  delay(1000); // give USB a moment to connect before fast mode starts
   if (!display.fastBegin(LAG_FRAMES)) {
     Serial.println("fast mode not supported on this display");
     while (1) {
@@ -108,8 +100,10 @@ void loop() {
     last_wipe = millis();
   }
 
-  // Draw the next frame, starting over at the end of the animation
-  decode_next_frame();
+  // Draw the next frame, starting over at the end of the GIF
+  if (!gif.playFrame(false, NULL)) {
+    gif.reset();
+  }
 
   // The panel updates while the next frame is drawn
   if (display.displayFast()) {
