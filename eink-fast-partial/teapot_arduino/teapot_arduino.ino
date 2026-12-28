@@ -3,9 +3,13 @@
 // SPDX-License-Identifier: MIT
 
 // Spin a teapot GIF on the 1.54" 200x200 e-ink display with fast partial
-// updates. The AnimatedGIF library decodes teapot.gif (stored in teapot_gif.h)
-// one line at a time into the display buffer. displayFast() sends only the
-// pixels that changed since the last frame.
+// updates. The sketch opens teapot.gif from the CIRCUITPY drive, and the
+// AnimatedGIF library decodes it one line at a time into the display buffer.
+// displayFast() sends only the pixels that changed since the last frame.
+//
+// Install CircuitPython once to create the CIRCUITPY drive, then copy
+// teapot.gif to it. Set Tools > USB Stack to Adafruit TinyUSB. To play another
+// 200x200 GIF, replace the file and press reset.
 //
 // Needs AnimatedGIF 2.2.3 or later. Version 2.2.0 does not compile on RP2040.
 //
@@ -13,7 +17,7 @@
 // panel is unknown.
 
 #include "Adafruit_ThinkInk.h"
-#include "teapot_gif.h"
+#include <Adafruit_CPFS.h>
 #include <AnimatedGIF.h>
 
 #if defined(ARDUINO_ADAFRUIT_FEATHER_RP2040_THINKINK)
@@ -37,6 +41,8 @@
 
 ThinkInk_154_Mono_D67 display(EPD_DC, EPD_RESET, EPD_CS, -1, EPD_BUSY, EPD_SPI);
 AnimatedGIF gif;
+
+uint8_t *gif_data; // the GIF file, read into RAM
 
 // Copy of the frame on screen, 1 = white, so only changed pixels are drawn
 uint8_t shown[200][200];
@@ -64,7 +70,28 @@ void draw_line(GIFDRAW *pDraw) {
   }
 }
 
+// Read a whole file from CIRCUITPY into RAM. Returns its size, 0 on failure.
+size_t load_file(const char *name) {
+  FatVolume *fs = Adafruit_CPFS::begin();
+  if (!fs) {
+    return 0;
+  }
+  File32 file = fs->open(name);
+  if (!file) {
+    return 0;
+  }
+  size_t size = file.size();
+  gif_data = (uint8_t *)malloc(size);
+  if (!gif_data || file.read(gif_data, size) != (int)size) {
+    size = 0;
+  }
+  file.close();
+  return size;
+}
+
 void setup() {
+  // This also starts the USB drive, so it has to come before Serial.begin()
+  size_t gif_size = load_file("/teapot.gif");
   Serial.begin(115200);
   display.begin(THINKINK_MONO);
   display.setRotation(1); // turns teapot.gif right side up on this panel
@@ -72,8 +99,8 @@ void setup() {
   memset(shown, 1, sizeof(shown)); // all white, like clearBuffer()
 
   gif.begin(GIF_PALETTE_RGB565_LE);
-  if (!gif.open((uint8_t *)teapot_gif, sizeof(teapot_gif), draw_line)) {
-    Serial.println("could not open teapot.gif");
+  if (!gif_size || !gif.open(gif_data, gif_size, draw_line)) {
+    Serial.println("could not open teapot.gif on CIRCUITPY");
     while (1) {
       delay(10);
     }
